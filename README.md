@@ -198,7 +198,7 @@ Every value that ties the Worker to you lives in one file, `worker/deployment.ts
 
 You need:
 
-- **A Cloudflare account** on the **Workers Paid** plan. The sync Workflow keeps failed runs for 14 days so you can see what went wrong, and the Free plan keeps Workflow state for 3 days only. On Free, set `errorRetention` to `"3 days"` in `cloudflare.config.ts`.
+- **A Cloudflare account** on the **Workers Paid** plan ($5 a month). Workers Free allows 10 ms of CPU per request, and the analysis tools need far more: on one real deployment over two years of history, the median request took 14 ms of CPU, one in ten over 250 ms and the slowest over a second, so most tool calls would fail on Free.
 - **Zero Trust** set up on that account (dashboard → **Zero Trust**). Onboarding asks for a team name and a plan; the Free plan is enough, though it asks for payment details. Your team domain is `<team>.cloudflareaccess.com` (shown under **Zero Trust → Settings**).
 - **A domain on Cloudflare** in the same account, for the alert emails' sender address. It must not already receive mail through another provider (onboarding refuses a domain with someone else's MX records), so a subdomain such as `finance.example.com` is the easy choice.
 - **An Enable Banking account** for EU banks, and/or a **TrueLayer** account for UK banks.
@@ -247,7 +247,7 @@ npx cf d1 create --name finance --jurisdiction eu
 
 Put the database's UUID from the output in `databaseId` (`npx cf d1 list` shows it again). The Worker binds it by ID, so a deploy fails rather than creating an empty database if it is ever missing.
 
-**Store key**, which seals the stored history. `cf` cannot create a Secrets Store yet: open **Secrets Store** in the dashboard once, which creates the account's store, then find its ID and add the key, generated inline so it never appears on screen or in your shell history:
+**Store key**, which seals the stored history. `cf` cannot create a Secrets Store yet (`cf secrets-store stores` only lists and reads them): open **Secrets Store** in the dashboard once, which creates the account's store, then find its ID and add the key, generated inline so it never appears on screen or in your shell history:
 
 ```sh
 npx cf secrets-store stores list
