@@ -100,7 +100,12 @@ export function createFinanceServer(context: OperationContext, options: FinanceS
     // registerAppTool also sets the older ui/resourceUri key, which some hosts still read.
     const app = APPS.find(({ tool }) => tool === operation.name);
     if (app === undefined) server.registerTool(operation.name, config, run);
-    else registerAppTool(server, operation.name, { ...config, _meta: { ui: { resourceUri: app.uri } } }, run);
+    else {
+      // Entrypoints go under both keys: ChatGPT reads OpenAI's own spelling (openai/ui, from its
+      // MCP extensions), which the MCP Apps spec lets a server declare beside its own.
+      const _meta = { ui: { resourceUri: app.uri, entrypoints: app.entrypoints }, "openai/ui": { entrypoints: app.entrypoints } };
+      registerAppTool(server, operation.name, { ...config, _meta }, run);
+    }
   }
   registerAppPages(server);
   registerPrompts(server);
