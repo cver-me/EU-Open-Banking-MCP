@@ -12,8 +12,13 @@ coverage/
 !.env.example
 *.pem
 *.key
+# The Enable Banking certificate `bun run setup` makes next to its key
+*.crt
 # Used with `cf deploy --secrets-file secrets.json`
 secrets.json
+# Local MCP client settings, which name your own deployment's URL
+.codex/
+.mcp.json
 
 # OS/editor files
 .DS_Store
