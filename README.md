@@ -202,19 +202,7 @@ Installation establishes four separate trust relationships: the Worker proves it
 | Enable Cloudflare Access and Managed OAuth | MCP client → Worker identity | The private Worker rejects callers who are not explicitly allowed |
 | Connect each bank through `/setup`, then Sync now | Bank consent, an active Enable Banking session, and the first full read | Whitelisting limits scope; bank authorization actually grants API access |
 
-Every value that ties the Worker to you lives in one file, `worker/deployment.ts`, which ships with placeholders. Run every command from `worker/`.
-
-### Quick setup
-
-After step 0, one command does the rest of steps 1 to 5 and fills in `deployment.ts`:
-
-```sh
-bun run setup
-```
-
-It signs you in with `cf`, then creates or reuses the D1 database, the store key, the AI Gateway and the alert address, deploys, protects the Worker with Access (Managed OAuth, with Claude's, ChatGPT's and the iOS app's redirect URIs and any localhost client), and sets the Worker's secrets. It stops and says what to do for the steps only a browser can do: opening Secrets Store once, Zero Trust onboarding, onboarding the alert domain, and registering the Enable Banking or TrueLayer application. It can also fill in the iOS app's `Deployment.swift`. Secrets are typed hidden or generated, and reach `cf` through stdin or a temporary file only you can read; the store key is never shown.
-
-Run it again at any time: it reuses what exists, never replaces the store key or `TOKEN_ENCRYPTION_KEY`, and leaves an existing Access application as it is. When it is done, continue with step 6. The steps below are the same setup by hand, and say what each resource is for.
+Every value that ties the Worker to you lives in one file, `worker/deployment.ts`, which ships with placeholders. Run every command from `worker/`. After step 0, either run the [setup script](#quick-setup), which does steps 1 to 5 for you, or follow them by hand.
 
 ### 0. Before you start
 
@@ -232,6 +220,28 @@ Then install and sign in:
 cd worker && bun install
 npx cf auth login
 ```
+
+### Quick setup
+
+One command does steps 1 to 5 and fills in `deployment.ts`:
+
+```sh
+bun run setup
+```
+
+The script is [`worker/scripts/setup.ts`](worker/scripts/setup.ts), with its file edits and the Access application it creates in [`worker/scripts/setup/lib.ts`](worker/scripts/setup/lib.ts). Feel free to point your agent at them before you run it, to check what it does and understand what it sets up in your account.
+
+What it does:
+
+- signs you in with `cf`, lets you pick the account, and checks that it is on Workers Paid;
+- creates or reuses the D1 database (EU), the store key (generated, never shown), the AI Gateway and the alert email address;
+- deploys, then protects the Worker with Access: an application that lets in only the email addresses you give it, with Managed OAuth and the redirect URIs of Claude, ChatGPT, the iOS app and any localhost client;
+- makes the Enable Banking key and certificate, asks for the application ID (and the TrueLayer details, if you want UK banks), and sets the Worker's secrets;
+- optionally fills in the iOS app's `Deployment.swift`.
+
+It stops and tells you what to do for the steps only a browser can do: opening Secrets Store once, Zero Trust onboarding, onboarding the alert domain, and registering the Enable Banking or TrueLayer application. Secrets are typed hidden or generated, and reach `cf` through stdin or a temporary file only you can read.
+
+Run it again at any time: it reuses what exists, never replaces the store key or `TOKEN_ENCRYPTION_KEY`, and leaves an existing Access application as it is. At the end it lists what is left for you: AI Gateway credits and a spending cap, confirming the alert address, then step 6 (connecting your banks). Steps 1 to 5 below are the same setup by hand, and say what each resource is for.
 
 ### 1. Name the Worker
 
@@ -333,7 +343,8 @@ Access is required. Until it is attached, the Worker fails closed with `403 acce
    ```sh
    printf %s <aud-tag> | npx cf workers secrets update ACCESS_AUD --worker <worker-name> --type secret_text
    ```
- Opening `https://<your-worker>/setup` should now pass Access and show the setup page; if it still says `owner_required`, run `bun run deploy` once.
+
+   Opening `https://<your-worker>/setup` should now pass Access and show the setup page; if it still says `owner_required`, run `bun run deploy` once.
 
 Managed OAuth publishes the discovery metadata MCP clients use. Cloudflare validates each request before the Worker runs; the Worker checks the audience and your email again and fails closed.
 
