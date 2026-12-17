@@ -1,0 +1,162 @@
+/* The spending chart. Colours, fonts and radii come from the host's variables (MCP Apps
+   host styles), with fallbacks for hosts that send none. The host's theme arrives as
+   data-theme on <html> (applyDocumentTheme); without one, the system's. */
+:root {
+  --bg: var(--color-background-primary, #fff);
+  --bg-soft: var(--color-background-secondary, #f5f4ef);
+  --text: var(--color-text-primary, #1d1d1b);
+  --text-soft: var(--color-text-secondary, #6b6b66);
+  --line: var(--color-border-tertiary, #e6e6e2);
+  --good: var(--color-text-success, #1f8a3b);
+  --bad: var(--color-text-danger, #c4322b);
+  --ring: var(--color-ring-primary, #2f6fde);
+}
+:root[data-theme="dark"] {
+  --bg: var(--color-background-primary, #1f1f1e);
+  --bg-soft: var(--color-background-secondary, #2a2a28);
+  --text: var(--color-text-primary, #f2f2ee);
+  --text-soft: var(--color-text-secondary, #a8a8a2);
+  --line: var(--color-border-tertiary, #3a3a37);
+  --good: var(--color-text-success, #4cc46a);
+  --bad: var(--color-text-danger, #ff6a5f);
+  --ring: var(--color-ring-primary, #7aa7ff);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: var(--color-background-primary, #1f1f1e);
+    --bg-soft: var(--color-background-secondary, #2a2a28);
+    --text: var(--color-text-primary, #f2f2ee);
+    --text-soft: var(--color-text-secondary, #a8a8a2);
+    --line: var(--color-border-tertiary, #3a3a37);
+    --good: var(--color-text-success, #4cc46a);
+    --bad: var(--color-text-danger, #ff6a5f);
+    --ring: var(--color-ring-primary, #7aa7ff);
+  }
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
+  font-size: var(--font-text-sm-size, 14px);
+  line-height: var(--font-text-sm-line-height, 1.4);
+}
+
+/* One card, as on Claude's Personal Finance page: white, rounded, a hairline and a soft shadow. */
+main { padding: 4px; }
+.card {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgb(0 0 0 / 0.04);
+}
+
+header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+h2 {
+  margin: 0;
+  font-size: var(--font-text-md-size, 16px);
+  font-weight: var(--font-weight-semibold, 600);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.more {
+  border: 0;
+  background: transparent;
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.more:hover, .more[aria-expanded="true"] { background: var(--bg-soft); color: var(--text); }
+
+.menu { display: grid; gap: 8px; }
+.menu .note { text-align: left; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button {
+  border: 0;
+  background: var(--bg-soft);
+  color: var(--text-soft);
+  font: inherit;
+  font-size: var(--font-text-xs-size, 12px);
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.chips button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+
+button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+/* The soft inner panel; with categories, the ring sits behind the total. */
+.panel {
+  display: grid;
+  place-items: center;
+  padding: 18px 12px;
+  border-radius: 14px;
+  background: var(--bg-soft);
+}
+.panel > * { grid-area: 1 / 1; }
+.donut { width: 200px; height: 200px; }
+.centre { display: grid; justify-items: center; gap: 2px; text-align: center; max-width: 150px; }
+.ring .centre { max-width: 140px; }
+.total {
+  font-size: var(--font-heading-lg-size, 24px);
+  line-height: 1.15;
+  font-weight: var(--font-weight-semibold, 600);
+  font-variant-numeric: tabular-nums;
+}
+.versus { color: var(--text-soft); font-size: var(--font-text-xs-size, 12px); }
+.change { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.change.good { color: var(--good); }
+.change.bad { color: var(--bad); }
+
+.groups { display: grid; margin: 0 -8px; }
+.row {
+  display: grid;
+  grid-template-columns: 10px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 8px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  width: 100%;
+}
+button.row { cursor: pointer; }
+button.row:hover, .row[aria-expanded="true"] { background: var(--bg-soft); }
+.row.muted { color: var(--text-soft); }
+.dot { width: 8px; height: 8px; border-radius: 50%; }
+.label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.amount { font-variant-numeric: tabular-nums; text-align: right; }
+
+.transactions { margin: 2px 0 6px 18px; padding: 0; list-style: none; display: grid; }
+.transactions li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  padding: 3px 8px;
+  font-size: var(--font-text-xs-size, 12px);
+}
+.transactions .date { color: var(--text-soft); font-variant-numeric: tabular-nums; }
+.transactions .refund { color: var(--good); }
+
+.note { margin: 0; color: var(--text-soft); font-size: var(--font-text-xs-size, 12px); text-align: center; }
+.error { color: var(--bad); }
+
+main[aria-busy="true"] .panel, main[aria-busy="true"] .groups { opacity: 0.5; }
+@media (prefers-reduced-motion: no-preference) {
+  .panel, .groups { transition: opacity 150ms ease; }
+}
