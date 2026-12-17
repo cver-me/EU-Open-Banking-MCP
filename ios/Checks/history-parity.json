@@ -1,0 +1,520 @@
+{
+  "snapshot": {
+    "transactions": [
+      {
+        "id": "EbjrXpVzVgZ0CWRu",
+        "accountId": "11111111-1111-4111-8111-111111111111",
+        "amount": "2000.00",
+        "currency": "EUR",
+        "direction": "credit",
+        "status": "booked",
+        "description": "salary",
+        "transactionDate": "2026-08-27",
+        "counterparty": "Acme Payroll",
+        "payee": "Acme Payroll",
+        "payeeKey": "acme payroll",
+        "kind": "income",
+        "category": "uncategorised",
+        "categoryList": "in",
+        "date": "2026-08-27"
+      },
+      {
+        "id": "8-07lG9D8JXjiLL5",
+        "accountId": "22222222-2222-4222-8222-222222222222",
+        "amount": "7.00",
+        "currency": "EUR",
+        "direction": "debit",
+        "status": "pending",
+        "description": "pending",
+        "transactionDate": "2026-08-25",
+        "counterparty": "Esselunga",
+        "payee": "Esselunga",
+        "payeeKey": "esselunga",
+        "kind": "spending",
+        "category": "uncategorised",
+        "categoryList": "out",
+        "date": "2026-08-25"
+      },
+      {
+        "id": "Dxrj3odavTHzU9NS",
+        "accountId": "11111111-1111-4111-8111-111111111111",
+        "amount": "11.00",
+        "currency": "EUR",
+        "direction": "debit",
+        "status": "booked",
+        "description": "esselunga spa",
+        "bookingDate": "2026-08-20",
+        "valueDate": "2026-08-18",
+        "counterparty": "ESSELUNGA SPA",
+        "payee": "ESSELUNGA SPA",
+        "payeeKey": "esselunga",
+        "kind": "spending",
+        "category": "uncategorised",
+        "categoryList": "out",
+        "date": "2026-08-18"
+      },
+      {
+        "id": "au0w65W4DNLRZ-Tc",
+        "accountId": "11111111-1111-4111-8111-111111111111",
+        "amount": "50.00",
+        "currency": "EUR",
+        "direction": "debit",
+        "status": "booked",
+        "description": "PAGAMENTO POS MEDIANTE LA CARTA 1234 XXXX XXXX XX56 PRESSO REVOLUT",
+        "transactionDate": "2026-08-12",
+        "payee": "REVOLUT",
+        "payeeKey": "revolut",
+        "kind": "internal_transfer",
+        "category": "transfers",
+        "categoryList": "out",
+        "otherSide": {
+          "accountId": "22222222-2222-4222-8222-222222222222",
+          "date": "2026-08-12",
+          "amount": "50.00",
+          "currency": "EUR"
+        },
+        "date": "2026-08-12",
+        "transferWith": "nY7WHUhqh5kP2gUl"
+      },
+      {
+        "id": "nY7WHUhqh5kP2gUl",
+        "accountId": "22222222-2222-4222-8222-222222222222",
+        "amount": "50.00",
+        "currency": "EUR",
+        "direction": "credit",
+        "status": "booked",
+        "description": "Top-Up by *1234",
+        "transactionDate": "2026-08-12",
+        "payee": "Top-Up by",
+        "payeeKey": "top up by",
+        "kind": "internal_transfer",
+        "category": "transfers",
+        "categoryList": "in",
+        "otherSide": {
+          "accountId": "11111111-1111-4111-8111-111111111111",
+          "date": "2026-08-12",
+          "amount": "50.00",
+          "currency": "EUR"
+        },
+        "date": "2026-08-12",
+        "transferWith": "au0w65W4DNLRZ-Tc"
+      },
+      {
+        "id": "F8hhZZTCskTvRVq9",
+        "accountId": "11111111-1111-4111-8111-111111111111",
+        "amount": "5.00",
+        "currency": "EUR",
+        "direction": "debit",
+        "status": "other",
+        "description": "unknown status",
+        "transactionDate": "2026-08-10",
+        "counterparty": "Coop",
+        "payee": "Coop",
+        "payeeKey": "coop",
+        "date": "2026-08-10",
+        "leftOut": "unknownStatus"
+      },
+      {
+        "id": "h_If_1HFoeLWSO8u",
+        "accountId": "11111111-1111-4111-8111-111111111111",
+        "amount": "3.00",
+        "currency": "EUR",
+        "direction": "debit",
+        "status": "cancelled",
+        "description": "cancelled",
+        "transactionDate": "2026-08-04",
+        "counterparty": "Esselunga",
+        "payee": "Esselunga",
+        "payeeKey": "esselunga",
+        "date": "2026-08-04",
+        "leftOut": "notMoney"
+      },
+      {
+        "id": "atnGW1FLbLUVh3NI",
+        "accountId": "11111111-1111-4111-8111-111111111111",
+        "amount": "10.00",
+        "currency": "EUR",
+        "direction": "debit",
+        "status": "booked",
+        "description": "esselunga",
+        "transactionDate": "2026-08-03",
+        "counterparty": "Esselunga",
+        "payee": "Esselunga",
+        "payeeKey": "esselunga",
+        "kind": "spending",
+        "category": "uncategorised",
+        "categoryList": "out",
+        "date": "2026-08-03"
+      },
+      {
+        "id": "LWB0BHdSt-BsyvKp",
+        "accountId": "11111111-1111-4111-8111-111111111111",
+        "amount": "6.00",
+        "currency": "EUR",
+        "direction": "debit",
+        "status": "booked",
+        "description": "late booking",
+        "transactionDate": "2026-07-31",
+        "bookingDate": "2026-08-02",
+        "counterparty": "Coop",
+        "payee": "Coop",
+        "payeeKey": "coop",
+        "kind": "spending",
+        "category": "uncategorised",
+        "categoryList": "out",
+        "date": "2026-07-31"
+      },
+      {
+        "id": "v5negMfxfPHp8i2I",
+        "accountId": "22222222-2222-4222-8222-222222222222",
+        "amount": "30.00",
+        "currency": "EUR",
+        "direction": "debit",
+        "status": "booked",
+        "description": "trainline",
+        "transactionDate": "2026-07-05",
+        "counterparty": "Trainline",
+        "payee": "Trainline",
+        "payeeKey": "trainline",
+        "kind": "spending",
+        "category": "uncategorised",
+        "categoryList": "out",
+        "note": "Work trip to Bologna",
+        "date": "2026-07-05"
+      },
+      {
+        "id": "L0DfX-NUNJtysXiF",
+        "accountId": "11111111-1111-4111-8111-111111111111",
+        "amount": "9.00",
+        "currency": "EUR",
+        "direction": "debit",
+        "status": "booked",
+        "description": "february",
+        "transactionDate": "2026-02-10",
+        "counterparty": "Esselunga",
+        "payee": "Esselunga",
+        "payeeKey": "esselunga",
+        "kind": "spending",
+        "category": "uncategorised",
+        "categoryList": "out",
+        "date": "2026-02-10"
+      },
+      {
+        "id": "yDVe2xs5Q_NvrM81",
+        "accountId": "11111111-1111-4111-8111-111111111111",
+        "amount": "4.00",
+        "currency": "EUR",
+        "direction": "debit",
+        "status": "booked",
+        "description": "undated",
+        "counterparty": "Coop",
+        "payee": "Coop",
+        "payeeKey": "coop",
+        "leftOut": "missingDate"
+      }
+    ],
+    "knownFrom": "2026-06-01",
+    "storedFrom": {
+      "11111111-1111-4111-8111-111111111111": "2026-01-01",
+      "22222222-2222-4222-8222-222222222222": "2026-06-01"
+    },
+    "samePayees": {
+      "esselunga spa": "esselunga",
+      "esselunga milano": "esselunga"
+    },
+    "accountErrors": [
+      {
+        "accountId": "33333333-3333-4333-8333-333333333333",
+        "institution": "Starling",
+        "country": "IT",
+        "code": "not_synced",
+        "message": "This account has not been synced yet, so it has no stored data. Press Sync now on /setup, or wait for the next scheduled sync."
+      }
+    ],
+    "skipped": {
+      "missingDate": 1,
+      "unknownStatus": 1
+    },
+    "dataAsOf": "2026-08-30T06:20:00.000Z"
+  },
+  "cases": [
+    {
+      "name": "every account in August",
+      "query": {
+        "kind": "recent"
+      },
+      "span": {
+        "from": "2026-08-01",
+        "to": "2026-08-30"
+      },
+      "expected": {
+        "rows": [
+          "salary",
+          "pending",
+          "esselunga spa",
+          "PAGAMENTO POS MEDIANTE LA CARTA 1234 XXXX XXXX XX56 PRESSO REVOLUT",
+          "Top-Up by *1234",
+          "unknown status",
+          "cancelled",
+          "esselunga",
+          "late booking",
+          "undated"
+        ],
+        "incompleteReasons": [
+          "not_synced"
+        ]
+      }
+    },
+    {
+      "name": "Intesa's booked records in August",
+      "query": {
+        "kind": "recent",
+        "accountId": "11111111-1111-4111-8111-111111111111",
+        "status": "booked"
+      },
+      "span": {
+        "from": "2026-08-01",
+        "to": "2026-08-30"
+      },
+      "expected": {
+        "rows": [
+          "salary",
+          "esselunga spa",
+          "PAGAMENTO POS MEDIANTE LA CARTA 1234 XXXX XXXX XX56 PRESSO REVOLUT",
+          "esselunga",
+          "late booking",
+          "undated"
+        ],
+        "incompleteReasons": []
+      }
+    },
+    {
+      "name": "Intesa this year",
+      "query": {
+        "kind": "recent",
+        "accountId": "11111111-1111-4111-8111-111111111111"
+      },
+      "span": {
+        "from": "2026-01-01",
+        "to": "2026-08-30"
+      },
+      "expected": {
+        "rows": [
+          "salary",
+          "esselunga spa",
+          "PAGAMENTO POS MEDIANTE LA CARTA 1234 XXXX XXXX XX56 PRESSO REVOLUT",
+          "unknown status",
+          "cancelled",
+          "esselunga",
+          "late booking",
+          "february",
+          "undated"
+        ],
+        "incompleteReasons": []
+      }
+    },
+    {
+      "name": "Revolut this year, before it is stored",
+      "query": {
+        "kind": "recent",
+        "accountId": "22222222-2222-4222-8222-222222222222"
+      },
+      "span": {
+        "from": "2026-01-01",
+        "to": "2026-08-30"
+      },
+      "expected": {
+        "rows": [
+          "pending",
+          "Top-Up by *1234",
+          "trainline"
+        ],
+        "incompleteReasons": [
+          "history_unavailable"
+        ]
+      }
+    },
+    {
+      "name": "Esselunga in August",
+      "query": {
+        "kind": "search",
+        "payeeKey": "esselunga"
+      },
+      "span": {
+        "from": "2026-08-01",
+        "to": "2026-08-30"
+      },
+      "expected": {
+        "rows": [
+          "pending",
+          "esselunga spa",
+          "esselunga"
+        ],
+        "incompleteReasons": [
+          "not_synced",
+          "missing_dates",
+          "unknown_status"
+        ]
+      }
+    },
+    {
+      "name": "a merged name no record carries",
+      "query": {
+        "kind": "search",
+        "payeeKey": "esselunga milano"
+      },
+      "span": {
+        "from": "2026-01-01",
+        "to": "2026-08-30"
+      },
+      "expected": {
+        "rows": [
+          "pending",
+          "esselunga spa",
+          "esselunga",
+          "february"
+        ],
+        "incompleteReasons": [
+          "history_unavailable",
+          "not_synced",
+          "missing_dates",
+          "unknown_status"
+        ],
+        "dataStartsOn": "2026-06-01"
+      }
+    },
+    {
+      "name": "Intesa's uncategorised in August",
+      "query": {
+        "kind": "search",
+        "category": "uncategorised",
+        "accountId": "11111111-1111-4111-8111-111111111111"
+      },
+      "span": {
+        "from": "2026-08-01",
+        "to": "2026-08-30"
+      },
+      "expected": {
+        "rows": [
+          "salary",
+          "esselunga spa",
+          "esselunga"
+        ],
+        "incompleteReasons": [
+          "missing_dates",
+          "unknown_status"
+        ]
+      }
+    },
+    {
+      "name": "Revolut's uncategorised in August",
+      "query": {
+        "kind": "search",
+        "category": "uncategorised",
+        "accountId": "22222222-2222-4222-8222-222222222222"
+      },
+      "span": {
+        "from": "2026-08-01",
+        "to": "2026-08-30"
+      },
+      "expected": {
+        "rows": [
+          "pending"
+        ],
+        "incompleteReasons": []
+      }
+    },
+    {
+      "name": "uncategorised spending in August",
+      "query": {
+        "kind": "search",
+        "category": "uncategorised",
+        "categoryList": "out"
+      },
+      "span": {
+        "from": "2026-08-01",
+        "to": "2026-08-30"
+      },
+      "expected": {
+        "rows": [
+          "pending",
+          "esselunga spa",
+          "esselunga"
+        ],
+        "incompleteReasons": [
+          "not_synced",
+          "missing_dates",
+          "unknown_status"
+        ]
+      }
+    },
+    {
+      "name": "uncategorised income in August",
+      "query": {
+        "kind": "search",
+        "category": "uncategorised",
+        "categoryList": "in"
+      },
+      "span": {
+        "from": "2026-08-01",
+        "to": "2026-08-30"
+      },
+      "expected": {
+        "rows": [
+          "salary"
+        ],
+        "incompleteReasons": [
+          "not_synced",
+          "missing_dates",
+          "unknown_status"
+        ]
+      }
+    },
+    {
+      "name": "text this year",
+      "query": {
+        "kind": "search",
+        "query": "train"
+      },
+      "span": {
+        "from": "2026-01-01",
+        "to": "2026-08-30"
+      },
+      "expected": {
+        "rows": [
+          "trainline"
+        ],
+        "incompleteReasons": [
+          "history_unavailable",
+          "not_synced",
+          "missing_dates",
+          "unknown_status"
+        ],
+        "dataStartsOn": "2026-06-01"
+      }
+    },
+    {
+      "name": "the owner's note",
+      "query": {
+        "kind": "search",
+        "query": "bologna"
+      },
+      "span": {
+        "from": "2026-01-01",
+        "to": "2026-08-30"
+      },
+      "expected": {
+        "rows": [
+          "trainline"
+        ],
+        "incompleteReasons": [
+          "history_unavailable",
+          "not_synced",
+          "missing_dates",
+          "unknown_status"
+        ],
+        "dataStartsOn": "2026-06-01"
+      }
+    }
+  ]
+}

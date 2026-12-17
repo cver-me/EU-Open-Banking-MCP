@@ -1,0 +1,40 @@
+{
+  "name": "personal-finance-eu-mcp",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "bun@1.4.0",
+  "scripts": {
+    "dev": "cf dev",
+    "build": "cf build",
+    "types": "cf workers types",
+    "typecheck": "bun run types && tsc --noEmit && tsc --noEmit -p src/mcp/apps && tsc --noEmit -p scripts",
+    "test": "vitest run",
+    "sizes": "vitest run test/answer-sizes.test.ts --silent=false",
+    "check": "bun run typecheck && bun run test && cf deploy --dry-run",
+    "migrate": "bun scripts/migrate.ts",
+    "deploy": "bun run migrate && cf deploy"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@modelcontextprotocol/server": "2.5.0",
+    "decimal.js": "10.6.0",
+    "jose": "6.3.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.0.0-rc.9",
+    "@cloudflare/vitest-plugin": "1.10.3",
+    "@modelcontextprotocol/client": "2.5.0",
+    "@modelcontextprotocol/ext-tasks": "0.2.3",
+    "@types/node": "24.19.5",
+    "cf": "1.0.0-rc.7",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": "^22.23.0 || ^24.22.0 || ^26.12.0"
+  }
+}

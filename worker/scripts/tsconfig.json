@@ -1,0 +1,9 @@
+{
+  // Scripts run by Bun on the owner's machine, not the Workers runtime: Node's types, not the Worker's.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["./**/*.ts", "../deployment.ts"],
+  "exclude": []
+}

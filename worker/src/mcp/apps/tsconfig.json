@@ -1,0 +1,10 @@
+{
+  // The MCP App pages: browser code, bundled into the Worker by vite/mcp-app.ts.
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": []
+  },
+  "include": ["./**/*.ts", "./css.d.ts"],
+  "exclude": []
+}

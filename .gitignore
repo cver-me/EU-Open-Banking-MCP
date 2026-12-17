@@ -19,3 +19,10 @@ secrets.json
 # OS/editor files
 .DS_Store
 *.log
+
+# Xcode (ios/)
+DerivedData/
+xcuserdata/
+*.xcuserstate
+build/
+
