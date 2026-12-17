@@ -2,7 +2,7 @@
 // app's answer repeats itself: a transaction listed under a currency, a payee group or a finding
 // about one payee says that currency or payee again, and each other name of a payee comes with
 // its key. Models read these through MCP (Operation.mcpOutput); the app keeps the whole answer.
-// Counted on the owner's history (2026-12-16), these fields were some two fifths of a year's
+// Counted on a year-plus real history (2026-12-16), these fields were some two fifths of a year's
 // breakdown with transactions, and alsoKnownAs over a third of the payee list.
 import { z } from "zod";
 import { analyzedTransactionSchema, type BreakdownGroupBy } from "../analysis/breakdown";

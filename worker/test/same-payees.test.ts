@@ -110,7 +110,7 @@ describe("which payees may be one", () => {
 
   it("forgets the decision of a payee that others now count under, so the two never count as each other", () => {
     const merchants = new Map([["tollco nordia", "tollco"], ["tollco citta sud", "tollco"]]);
-    // Nordia was asked about Milano Sud; Nordia is now the busier.
+    // Nordia was asked about Citta Sud; Nordia is now the busier.
     const stored = new Map<string, SamePayee>([["tollco nordia", model("tollco nordia", "tollco citta sud", true)]]);
     const { due, stale } = samePayeesDue(new Map([["tollco nordia", 5], ["tollco citta sud", 2]]), stored, { merchants, cardPayees: new Set(merchants.keys()) });
     expect(due).toEqual([{ payeeKey: "tollco citta sud", sameAsKey: "tollco nordia" }]);
@@ -132,7 +132,7 @@ describe("which payees may be one", () => {
   it("reads a merchant name once per card payee of two words or more, and again under a new question", () => {
     const stored = new Map([
       ["wise bruxelles", { payeeKey: "wise bruxelles", payee: "Wise Bruxelles", merchant: "Wise", confidence: 0.9, version: MERCHANT_NAME_VERSION, decidedAt: 1 }],
-      ["fuelco townville", { payeeKey: "fuelco townville", payee: "FUELCO TOWNVILLE", merchant: "ESSO", confidence: 0.9, version: MERCHANT_NAME_VERSION - 1, decidedAt: 1 }],
+      ["fuelco townville", { payeeKey: "fuelco townville", payee: "FUELCO TOWNVILLE", merchant: "FUELCO", confidence: 0.9, version: MERCHANT_NAME_VERSION - 1, decidedAt: 1 }],
     ]);
     const payees = [["wise bruxelles", "Wise Bruxelles"], ["fuelco townville", "FUELCO TOWNVILLE"], ["trainline", "Trainline"], ["sea breeze island", "SEA BREEZE ISLAND"]]
       .map(([key, name]) => ({ key: key!, name: name! }));

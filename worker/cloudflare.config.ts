@@ -46,8 +46,8 @@ export default defineConfig(({ mode }) => ({
 		},
 		exports: {
 			// The sync (src/store/sync-workflow.ts). Every six hours: the four
-			// unattended reads a day banks allow per account, and no more. Sync now on /setup
-			// starts it too, with the owner present, which does not count against them.
+			// unattended reads a day banks allow per account, and no more. Sync now (on /setup, a one-time
+			// link or the API) starts it too, with the owner present, which does not count against them.
 			// Instances and their step results stay in the EU; steps return only counts.
 			FinanceSync: exports.workflow({
 				name: "finance-sync",

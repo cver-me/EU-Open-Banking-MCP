@@ -14,7 +14,6 @@ coverage/
 *.key
 # Used with `cf deploy --secrets-file secrets.json`
 secrets.json
-.codex/config.toml
 
 # OS/editor files
 .DS_Store

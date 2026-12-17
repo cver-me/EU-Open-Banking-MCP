@@ -1,6 +1,6 @@
 # Income categories and money back
 
-Status: deployed 9 December 2026. Income category version 1. It extends [payee-categories.md](payee-categories.md), which describes the spending side this reuses. Code: [`src/analysis/categories.ts`](../worker/src/analysis/categories.ts) (lists, `governingDecision`, `applyKindDecisions`, `payeesOf`, `payeeContexts`), [`src/store/categorise.ts`](../worker/src/store/categorise.ts) (`decideIncome`), [`src/store/decision-model.ts`](../worker/src/store/decision-model.ts) (`INCOME_QUESTION`), [`src/operations/categories.ts`](../worker/src/operations/categories.ts) (tools).
+Status: income category version 1. It extends [payee-categories.md](payee-categories.md), which describes the spending side this reuses. Code: [`src/analysis/categories.ts`](../worker/src/analysis/categories.ts) (lists, `governingDecision`, `applyKindDecisions`, `payeesOf`, `payeeContexts`), [`src/store/categorise.ts`](../worker/src/store/categorise.ts) (`decideIncome`), [`src/store/decision-model.ts`](../worker/src/store/decision-model.ts) (`INCOME_QUESTION`), [`src/operations/categories.ts`](../worker/src/operations/categories.ts) (tools).
 
 Deploy the Worker (with migration `0009`) before the app build that has income categories. That build reads both lists from `GET /payees/lists` and sends `direction` with every category change; the old Worker has neither, so against it the app shows no payee categories until the Worker is deployed.
 
@@ -96,21 +96,19 @@ The API mirrors the tools (`worker/src/api/index.ts`), so each change below reac
 
 ## Measuring
 
-The model part had not been measured on real data before deploying. The first sync after deploying asked Clef about every income payee of the last 12 months, the window then read, on the next sync, and a confident `money_back` or `transfers` answer moves that income out of the totals at once. To measure first: label the income payees by hand with `finance_set_payee_category` and `direction: "in"` (the owner's answers are never asked about), or deploy and review `finance_list_payee_categories` with `direction: "in"` and `filter: "model"` after the first sync, correcting what is wrong. Either way, check against the owner's labels that no wage, family or sale payee reaches `money_back` at 0.5, as for spending (see "Decisions and measurements" in payee-categories.md): money back changes totals, so a wrong answer there costs more than a wrong label.
+The first sync after this is deployed asks Clef about every income payee in the stored history, and a confident `money_back` or `transfers` answer moves that income out of the totals at once. To measure first: label the income payees by hand with `finance_set_payee_category` and `direction: "in"` (the owner's answers are never asked about), or deploy and review `finance_list_payee_categories` with `direction: "in"` and `filter: "model"` after the first sync, correcting what is wrong. Either way, check against the owner's labels that no wage, family or sale payee reaches `money_back` at 0.5, as for spending (see "Decisions and measurements" in payee-categories.md): money back changes totals, so a wrong answer there costs more than a wrong label.
 
-### Against the owner's labels (9 December 2026)
+### Against hand labels (9 December 2026)
 
-The owner of one deployment labelled a few dozen income payees, and Clef was asked the deployed `INCOME_QUESTION` about them, each state built as `payeeContexts` builds it. Most of the labels were `family`: transfers whose "payee" is the transfer's reason, because the sending bank cut the description before the sender's name. The rest were a few `people`, `transfers` from the owner's own savings, one `money_back` and one `work`.
+The author labelled a few dozen income payees of their deployment by hand, across `family`, `people`, `transfers`, `money_back` and `work`, and Clef was asked the deployed `INCOME_QUESTION` about each, with the state built as `payeeContexts` builds it.
 
-What Clef answered:
-
-- **Top choice matched under a third:** all the `people`, most `transfers`, few `family` (which went to `people`, `money_back`, `transfers` and others instead).
+- **Top choice matched under a third.** It did well on people and own-account transfers, and poorly on transfers whose "payee" is the transfer's reason, because the sending bank cut the description before the sender's name.
 - **Confidence was low throughout:** median about 0.2, highest about 0.44.
-- **Only one answer would have applied, and it was wrong** (`interest` for a savings transfer). No answer reached 0.5 for `money_back` or `transfers`, so no family money would have left the totals.
+- **Only one answer would have applied, and it was wrong.** No answer reached 0.5 for `money_back` or `transfers`, so no money would have left the totals by mistake.
 
-**Reading:** the two thresholds do their job. `CONFIDENCE_THRESHOLD` (0.35) let the one 0.44 `interest` answer through, and `KIND_CHANGE_THRESHOLD` (0.5) kept every kind-changing answer out. An unsure model leaves these payees uncategorised rather than wrong. But no model can tie a transfer named only by its reason to a parent without the owner: for such senders the owner's labels carry income categories, and the model is a safe default for new ones. What is missing is information the bank never sends, not a better question.
+**Reading:** the two thresholds do their job. `CONFIDENCE_THRESHOLD` (0.35) let one answer through, and `KIND_CHANGE_THRESHOLD` (0.5) kept every kind-changing answer out. An unsure model leaves these payees uncategorised rather than wrong. No model can tie a transfer named only by its reason to a person without the owner, so for such senders the owner's labels carry income categories, and the model is a safe default for new ones. What is missing is information the bank never sends, not a better question.
 
 ## Open questions
 
 1. Should a friend's repayment be matched to the payment it pays back (the restaurant), so the refund counts under `eating_out` rather than `money_back`? It would be more accurate, but the amounts rarely match (a share, rounded), and a wrong match names the wrong place. Not in this design.
-2. Should `government` tax refunds be `money_back` instead? They give back tax paid, but often years later and not as spending this period. Kept as income here.
+2. Should `government` tax refunds be `money_back` instead? They give back tax paid, but often years later and not as spending this period. Kept as income.

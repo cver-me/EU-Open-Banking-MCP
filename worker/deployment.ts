@@ -1,5 +1,5 @@
 // Everything that ties this Worker to one Cloudflare account and one owner. Replace every
-// placeholder below with your own values (README.md, "Deploy"); a deployment changes this file
+// placeholder below with your own values (README.md, "Installation"); a deployment changes this file
 // and nothing else in the Worker (the iOS app has its own,
 // ios/Finance/Core/Deployment.swift). Secrets are not here: see .dev.vars.example and
 // cloudflare.config.ts.
@@ -9,7 +9,7 @@
 // bindings.
 
 export const deployment = {
-	/** The Cloudflare account that hosts the Worker. The cf login sees more than one account and won't pick one in non-interactive mode. */
+	/** The Cloudflare account that hosts the Worker. Needed when your cf login sees more than one account: cf won't pick one in non-interactive mode. */
 	accountId: "00000000000000000000000000000000",
 	workerName: "finance",
 	/** Where the Worker is served: alert emails link to its /setup page. */

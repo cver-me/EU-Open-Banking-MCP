@@ -70,8 +70,8 @@ describe("bank and language wording", () => {
     // Ordinary purchases whose names contain no fee, cash or refund word on its own.
     ["Supercharger Roma", "debit", "spending"],
     ["Parkeerkosten Centrum", "debit", "spending"],
-    ["Bar Centrale", "debit", "spending"],
-    ["Hilltop Spa Resort", "debit", "spending"],
+    ["Bar Interessante", "debit", "spending"],
+    ["Retraite Spa Resort", "debit", "spending"],
     ["Cashpoint Café", "credit", "income"],
     ["Rendement Investeringen", "credit", "income"],
   ] as const)("does not over-read %s", (description, direction, kind) => {
@@ -84,7 +84,7 @@ describe("bank and language wording", () => {
     for (const cut of ["Bonifico a Vostro favore disposto da: MITT.:", "Bonifico a Vostro favore disposto da: MI", "Bonifico a Vos", ""]) {
       expect(payeeOf({ description: `ACCR BON ISTANT COD. DISP.: 0000000000000004 CASH NOTPROVIDED SPESE VIAGGIO ${cut}` }).name).toBe("SPESE VIAGGIO");
     }
-    expect(payeeOf({ description: "ACCR. BEU COD.DISP.: 0000000000000005 CASH NOTPROVIDED Rimborso cena" }).name).toBe("Rimborso cena");
+    expect(payeeOf({ description: "ACCR. BEU COD.DISP.: 0000000000000005 CASH NOTPROVIDED Quota cena" }).name).toBe("Quota cena");
     // The sender, when the bank kept it, is the payee.
     expect(payeeOf({ description: "ACCR BON ISTANT COD. DISP.: 0000000000000004 CASH NOTPROVIDED AFFITTO Bonifico a Vostro favore disposto da: MITT.: MARIO ROSSI" }).name)
       .toBe("MARIO ROSSI");

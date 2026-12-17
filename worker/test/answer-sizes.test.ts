@@ -13,7 +13,7 @@ import { callTool, listTools, onToday, serverInstructions, TODAY, TOOL_LIST_BUDG
 const ANSWER_TOKEN_LIMIT = 25_000;
 const ANSWER_TOKEN_WARNING = 10_000;
 /**
- * Measured on the live answers with Anthropic's token counter (evals: bun run inspect, 2026-12-16):
+ * Measured on the live answers with Anthropic's token counter on a real deployment, 2026-12-16:
  * 1.9 to 2.2 characters a token, every tool. Digits, ids and keys cost far more than prose.
  */
 const CHARS_PER_TOKEN = 1.9;

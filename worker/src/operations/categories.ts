@@ -80,7 +80,7 @@ const payeeCategoriesInput = z.object({
 
 const payeeCategoriesOutputSchema = payeeListSchema.extend({ dataAsOf: dataAsOfSchema.optional() });
 
-/** The most payees one answer to a model lists: about 20,500 tokens on the owner's history (counted 2026-12-16). */
+/** The most payees one answer to a model lists: about 20,500 tokens on a year-plus real history (counted 2026-12-16). */
 export const MAX_MODEL_PAYEES = 150;
 
 export const listPayeeCategories = operation({
@@ -89,8 +89,8 @@ export const listPayeeCategories = operation({
   description:
     `The spending category of every payee paid (direction out), or the income category of every payee sending income (direction in), who decided it (the decision model, the owner, or kind: cashback wording) and how sure the model was: to review categories and find payees still uncategorised; correct one with finance_set_payee_category. A model answer below ${CONFIDENCE_THRESHOLD} confidence (${KIND_CHANGE_THRESHOLD} for transfers, money_back) does not apply: it shows as uncategorised. New payees are categorised after each sync.`,
   input: payeeCategoriesInput,
-  // A model's client cuts answers at about 25,000 tokens (Claude Code); on the owner's history
-  // 250 payees came to about 28,700 (counted, 2026-12-16). The app reads them all.
+  // A model's client cuts answers at about 25,000 tokens (Claude Code); on a year-plus real
+  // history 250 payees came to about 28,700 (counted, 2026-12-16). The app reads them all.
   mcpInput: payeeCategoriesInput.extend({
     limit: z.number().int().min(1).max(MAX_MODEL_PAYEES).default(100).describe("Payees to list, most transactions first"),
   }),

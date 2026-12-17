@@ -51,7 +51,7 @@ flowchart LR
 ```
 
 - Client → MCP: Cloudflare Access Managed OAuth, restricted to the deployment owner. Behind Access, the Worker checks again in code that the request is for this Access application (`ACCESS_AUD`) and from the owner (`ACCESS_OWNER_EMAILS`), and refuses everything when Cloudflare did not validate the request.
-- The tools never call a bank. Every tool answers from the stored copy in D1, in one round trip, and `dataAsOf` says when that copy was synced.
+- No tool reads account data from a bank. Every data tool answers from the stored copy in D1, in one round trip, and `dataAsOf` says when that copy was synced.
 - Sync → banks: the `finance-sync` Workflow reads the banks every six hours and when the owner asks for **Sync now** (on `/setup`, or through a link from `finance_setup`). Each provider is its own step, so one failing leaves the other's accounts updated.
 - Sync and setup → Enable Banking: a one-hour RS256 JWT signed from a private key stored as a Worker secret. Signing is shared across the calls of one sync step or one setup request; tokens are never stored.
 - Storage: D1 holds everything the Worker keeps, in the EU jurisdiction: the stored history (below), the account list, the bank connections (Enable Banking session IDs, and TrueLayer token records sealed with `TOKEN_ENCRYPTION_KEY`), payee categories, sync runs and alert markers. There is no KV: D1 always reads its latest write, so a sync never misses a bank connected moments before or reuses a TrueLayer refresh token already replaced.
@@ -100,7 +100,7 @@ Each payee gets one spending category (groceries, eating_out, transport…), dec
 | `finance_show_spending` | An interactive spending or income chart (an MCP App: Claude and ChatGPT show it in the conversation) by category or payee, against the period before by default or the same dates a year earlier; the owner can switch spending and income, change the period, grouping and currency, and open a group's transactions. Clients without MCP Apps get the same answer as `finance_get_spending_breakdown` | Any range of the stored history plus the comparison, 12 groups |
 | `finance_setup` | One `action`: `connect` (a bank, by country and name; lists the candidates when the name fits several), `renew` (a connection, keeping its history) and `sync` each return a one-time link for the owner's browser; `remove` removes a connection at its provider, and its accounts' stored history is deleted at the next sync; `name_account` gives an account the owner's own name without the bank's (`nickname` in every tool: "Pro", shown as Revolut Pro), which follows it across renewals | Link valid 30 minutes, once; 50 candidate banks; names up to 40 characters |
 
-Setup happens a few times a year, so MCP clients get it as these two tools rather than one per step, to keep it out of the way of the data tools; the API serves each step as its own route. `finance_setup` never asks for a provider: the Worker picks it, by the bank's country to connect (UK banks through TrueLayer, the rest through Enable Banking) and by the connection to renew or remove. `finance_show_spending` is MCP-only too: the iOS app draws its own chart from `/api/v1/spending`. Its page (`src/mcp/apps/spending.ts`) is built by `vite/mcp-app.ts` into one HTML document, with its script and styles inline, and served as the `ui://finance/spending.html` resource; it reaches the Worker only through the host's tool calls. The data tools are read-only apart from `finance_set_transaction_note`, `finance_set_payee_category` and `finance_set_same_payee`. The read tools and those three are idempotent; each `finance_setup` link is new (earlier ones stay valid), and `finance_setup` is the one destructive tool, because it can remove a connection. Date ranges include both ends and can cover all the stored history (up to ten years, so a far-off mistyped year is refused). What keeps an answer within a model's context is its size, not its range: pages, result limits, and a test that measures every tool's largest answer over a long made-up history (see docs/api-to-mcp.md, "How much history").
+Setup happens a few times a year, so MCP clients get it as two tools, `finance_get_status` and `finance_setup`, rather than one per step, to keep it out of the way of the data tools; the API serves each step as its own route. `finance_setup` never asks for a provider: the Worker picks it, by the bank's country to connect (UK banks through TrueLayer, the rest through Enable Banking) and by the connection to renew or remove. `finance_show_spending` is MCP-only too: the iOS app draws its own chart from `/api/v1/spending`. Its page (`src/mcp/apps/spending.ts`) is built by `vite/mcp-app.ts` into one HTML document, with its script and styles inline, and served as the `ui://finance/spending.html` resource; it reaches the Worker only through the host's tool calls. The data tools are read-only apart from `finance_set_transaction_note`, `finance_set_payee_category` and `finance_set_same_payee`. The read tools and those three are idempotent; each `finance_setup` link is new (earlier ones stay valid), and `finance_setup` is the one destructive tool, because it can remove a connection. Date ranges include both ends and can cover all the stored history (up to ten years, so a far-off mistyped year is refused). What keeps an answer within a model's context is its size, not its range: pages, result limits, and a test that measures every tool's largest answer over a long made-up history (see docs/api-to-mcp.md, "How much history").
 
 **Setup from any interface.** Two setup steps need the owner in a browser: logging in at a bank, and Sync now (it forwards the owner's IP and User-Agent, so banks do not count it against their four unattended reads a day; a request from an MCP client's servers could not honestly claim that). For these, `finance_setup` (and the API's link routes) return a one-time link to `/link/…`. Opening it sends the browser straight to the bank, or starts the sync, and ends on a small page at `/done` (with a button for the full sync a new bank needs). A link works once and for 30 minutes; only a hash of it is stored. A bank authorization keeps its state (TrueLayer's PKCE verifier, the connection a reconnect replaces) in D1 for 15 minutes rather than in a cookie, so whichever browser opens the link can finish it at the registered callback, which still checks that the state was issued by this Worker and uses it once. `/setup` still does everything, as the fallback.
 
@@ -225,7 +225,7 @@ npx cf auth login
    openssl req -x509 -newkey rsa:2048 -nodes -keyout private.pem -out public.crt -days 3650 -subj "/CN=finance"
    ```
 
-   The Worker needs the key in PKCS#8 form (`BEGIN PRIVATE KEY`), which OpenSSL 3 writes. If yours starts `BEGIN RSA PRIVATE KEY`, convert it with `openssl pkcs8 -topk8 -nocrypt -in private.pem -out private-pkcs8.pem`. Keep `private.pem` out of the repository (git ignores `*.pem`) and out of any shared folder.
+   The Worker needs the key in PKCS#8 form (`BEGIN PRIVATE KEY`), which OpenSSL 3 writes. If yours starts `BEGIN RSA PRIVATE KEY`, convert it in place with `openssl pkcs8 -topk8 -nocrypt -in private.pem -out private-pkcs8.pem && mv private-pkcs8.pem private.pem`. Keep `private.pem` out of the repository (git ignores `*.pem`) and out of any shared folder.
 
 2. In the Enable Banking Control Panel, register a production application, upload `public.crt` instead of letting the browser generate a key, and register this redirect URL:
 
@@ -274,8 +274,10 @@ Put the gateway's ID in `aiGatewayId` if you chose another. AI Gateway API token
 **Email Sending**, for alerts when a sync fails or a bank's consent is about to end:
 
 1. Dashboard → **Compute → Email Service → Email Sending → Onboard Domain**, and onboard the domain from step 0.
-2. **Email Routing → Destination Addresses**: add your own address and click the link in the verification email. On Workers Free, only verified addresses can receive mail.
+2. **Email Routing → Destination Addresses**: add your own address and confirm it from the verification email.
 3. Put a sender on that domain in `alerts.from` (for example `alerts@finance.example.com`) and your address in `alerts.to`. The binding can mail only that one address.
+
+Alerts are the only reason for the domain. To run without them, remove the `ALERT_EMAIL` binding from `cloudflare.config.ts`: the Worker then sends no email, and `/setup` and `finance_get_status` still report failed syncs and expiring consents.
 
 ### 4. Deploy
 
@@ -354,7 +356,7 @@ If the client gets a 401 before any login page appears, its redirect URI is miss
 `ios/Finance.xcodeproj` is a SwiftUI iPhone app (iOS 27.3, Swift 6, no third-party packages). It reads the JSON API (`/api/v1`), never MCP, keeps a local copy of the analysed history, and offers balances and spending to Siri, Shortcuts and Spotlight through App Intents. Face ID locks it at launch and on return.
 
 1. In `ios/Finance/Core/Deployment.swift`, set `workerHost` to your Worker's host and `accessTeamDomain` to `<team>.cloudflareaccess.com`.
-2. In Xcode, pick your team under **Signing & Capabilities** and change the bundle identifier from `com.example.finance` (also written in `ios/FinanceUITests/SiriEvaluationTests.swift`, `Keychain.swift` and the loggers' subsystem).
+2. In Xcode, pick your team under **Signing & Capabilities** and change the bundle identifier from `com.example.finance` (also written in the two test targets' identifiers, `ios/FinanceUITests/SiriEvaluationTests.swift`, `Keychain.swift` and the loggers' subsystem).
 3. Make sure `personalfinance://oauth/callback` is in the Access application's **Allowed redirect URIs** (step 5). The app registers itself with Access on first sign-in, then signs in with PKCE in the system login sheet. Tokens stay in the Keychain on the device.
 
 Debug builds launched with `-demo` skip sign-in and answer from made-up data (`ios/Finance/Core/Demo.swift`), which the SwiftUI previews use too.
@@ -365,7 +367,7 @@ Before connecting a model, confirm:
 
 - unauthenticated requests are rejected by Access;
 - `/setup` lists only connections created by this deployment and shows the stored history as usable;
-- MCP `tools/list` exposes exactly the thirteen tools above, `prompts/list` the three prompts (`monthly_review`, `upcoming_payments`, `anything_odd`), `skills/list` the `bank-connections` skill, and `server/discover` returns the server instructions;
+- MCP `tools/list` exposes exactly the sixteen tools above, `prompts/list` the three prompts (`monthly_review`, `upcoming_payments`, `anything_odd`), `skills/list` the `bank-connections` skill, and `server/discover` returns the server instructions;
 - `finance_list_accounts` returns opaque account IDs and at most the last four characters of an IBAN (`numberEnding`), never the whole of it;
 - after Sync now, a small balance and transaction request succeeds with a recent `dataAsOf`;
 - an account not synced yet is listed in `accountErrors` while all-account tools still answer for the others;
@@ -375,8 +377,8 @@ There is intentionally no `/health` endpoint. Cloudflare Workers do not require 
 
 ## Security properties
 
-- Nothing can move money. The MCP tools change only a payee's spending category and, when the owner asks, bank connections: removing one, or handing out a one-time link to connect one or to sync. There are no payment, generic HTTP or CORS paths.
-- The tools never call a bank: they read the stored copy. Only the sync reads banks, and only through documented read calls; setup can only start, complete, and close account authorization.
+- Nothing can move money. The MCP tools change only the owner's notes, payee categories, which payee names count as one payee, account names and, when the owner asks, bank connections: removing one, or handing out a one-time link to connect one or to sync. There are no payment, generic HTTP or CORS paths.
+- No tool reads account data from a bank: data tools read the stored copy, and only `finance_get_status` and `finance_setup` call the providers, for connection states and authorization. Only the sync reads accounts, and only through documented read calls; setup can only start, complete, and close account authorization.
 - Fixed upstream origins: bank requests can only go to `https://api.enablebanking.com` and, when configured, `https://auth.truelayer.com` and `https://api.truelayer.com` (or their sandbox equivalents). Every other outbound call goes through a Cloudflare binding: Workers AI and web search through the `finance` AI Gateway, and Email Sending locked to one recipient.
 - Owner check in code behind Access: the Access audience and the owner's email are checked again, and every request fails closed when Cloudflare did not validate it. `/mcp` refuses requests whose `Origin` is another site; setup and callback routes validate origin and `state`.
 - Account enforcement: every supplied account ID must be in the stored account list, which the sync builds from the bank connections made at `/setup`.

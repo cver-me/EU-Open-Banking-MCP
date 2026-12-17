@@ -18,8 +18,8 @@ export const breakdownDirectionSchema = z
   .describe("out: spending, fees and cash withdrawals (refunds shown per group); in: income from others. Transfers between your own accounts are never included");
 
 export const MAX_TRANSACTIONS_PER_GROUP = 10;
-// Keeps a detailed breakdown well under the size clients pass to the model inline: on the
-// owner's history, 101 groups over three currencies with one transaction each came to about
+// Keeps a detailed breakdown well under the size clients pass to the model inline: on a
+// year-plus real history, 101 groups over three currencies with one transaction each came to about
 // 58,000 characters (some 28,000 tokens, over Claude Code's cut) at 100.
 export const MAX_BREAKDOWN_TRANSACTIONS = 50;
 
