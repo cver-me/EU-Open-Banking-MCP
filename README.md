@@ -110,6 +110,10 @@ Each payee gets one spending category (groceries, eating_out, transport…) and,
 | `finance_show_spending` | An interactive spending or income chart (an MCP App: Claude and ChatGPT show it in the conversation) by category or payee, against the period before by default or the same dates a year earlier; the owner can switch spending and income, change the period, grouping and currency, and open a group's transactions. Clients without MCP Apps get the same answer as `finance_get_spending_breakdown` | Any range of the stored history plus the comparison, 12 groups |
 | `finance_setup` | One `action`: `connect` (a bank, by country and name; lists the candidates when the name fits several), `renew` (a connection, keeping its history) and `sync` each return a one-time link for the owner's browser; `remove` removes a connection at its provider, and its accounts' stored history is deleted at the next sync; `name_account` gives an account the owner's own name without the bank's (`nickname` in every tool: "Pro", shown as Revolut Pro), which follows it across renewals | Link valid 30 minutes, once; 50 candidate banks; names up to 40 characters |
 
+`finance_show_spending` in ChatGPT:
+
+<img src="docs/images/chatgpt-spending-chart.png" alt="The spending chart in a ChatGPT conversation: a ring of categories around the period's total, with each category's amount listed below" width="640">
+
 Setup happens a few times a year, so MCP clients get it as two tools, `finance_get_status` and `finance_setup`, rather than one per step, to keep it out of the way of the data tools; the API serves each step as its own route. `finance_setup` never asks for a provider: the Worker picks it, by the bank's country to connect (UK banks through TrueLayer, the rest through Enable Banking) and by the connection to renew or remove. `finance_show_spending` is MCP-only too: the iOS app draws its own chart from `/api/v1/spending`. Its page (`src/mcp/apps/spending.ts`) is built by `vite/mcp-app.ts` into one HTML document, with its script and styles inline, and served as the `ui://finance/spending.html` resource; it reaches the Worker only through the host's tool calls. The data tools are read-only apart from `finance_set_transaction_note`, `finance_set_payee_category` and `finance_set_same_payee`. The read tools and those three are idempotent; each `finance_setup` link is new (earlier ones stay valid), and `finance_setup` is the one destructive tool, because it can remove a connection. Date ranges include both ends and can cover all the stored history (up to ten years, so a far-off mistyped year is refused). What keeps an answer within a model's context is its size, not its range: pages, result limits, and a test that measures every tool's largest answer over a long made-up history (see docs/api-to-mcp.md, "How much history").
 
 **Setup from any interface.** Two setup steps need the owner in a browser: logging in at a bank, and Sync now (it forwards the owner's IP and User-Agent, so banks do not count it against their four unattended reads a day; a request from an MCP client's servers could not honestly claim that). For these, `finance_setup` (and the API's link routes) return a one-time link to `/link/…`. Opening it sends the browser straight to the bank, or starts the sync, and ends on a small page at `/done` (with a button for the full sync a new bank needs). A link works once and for 30 minutes; only a hash of it is stored. A bank authorization keeps its state (TrueLayer's PKCE verifier, the connection a reconnect replaces) in D1 for 15 minutes rather than in a cookie, so whichever browser opens the link can finish it at the registered callback, which still checks that the state was issued by this Worker and uses it once. `/setup` still does everything, as the fallback.
@@ -388,6 +392,14 @@ If the client gets a 401 before any login page appears, its redirect URI is miss
 ### 8. Optional: the iOS app
 
 `ios/Finance.xcodeproj` is a SwiftUI iPhone app (iOS 27.3, Swift 6, no third-party packages). It reads the JSON API (`/api/v1`), never MCP, keeps a local copy of the analysed history, and offers balances and spending to Siri, Shortcuts and Spotlight through App Intents. Face ID locks it at launch and on return.
+
+<p>
+<img src="docs/images/ios-home.png" alt="The app's home screen with balances and recent transactions, in demo mode" width="250">
+<img src="docs/images/ios-spending.png" alt="The app's spending screen, in demo mode" width="250">
+<img src="docs/images/ios-recurring.png" alt="The app's recurring payments screen, in demo mode" width="250">
+</p>
+
+The screenshots use the app's made-up demo data (`-demo`, below).
 
 1. In `ios/Finance/Core/Deployment.swift`, set `workerHost` to your Worker's host and `accessTeamDomain` to `<team>.cloudflareaccess.com`.
 2. In Xcode, pick your team under **Signing & Capabilities** and change the bundle identifier from `com.example.finance` (also written in the two test targets' identifiers, `ios/FinanceUITests/SiriEvaluationTests.swift`, `Keychain.swift` and the loggers' subsystem).
