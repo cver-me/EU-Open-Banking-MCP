@@ -4,6 +4,14 @@ A self-hosted MCP server for your own European bank accounts through [Enable Ban
 
 The repository holds two projects: the Worker in [`worker/`](worker/) (run every `bun` and `cf` command there; paths below are relative to it unless they say otherwise) and an optional native iPhone app in [`ios/`](ios/) that reads the same data through the Worker's JSON API.
 
+<p>
+<img src="docs/images/ios-home.png" alt="The app's home screen with balances and recent transactions, in demo mode" width="250">
+<img src="docs/images/ios-spending.png" alt="The app's spending screen, in demo mode" width="250">
+<img src="docs/images/ios-recurring.png" alt="The app's recurring payments screen, in demo mode" width="250">
+</p>
+
+The iPhone screenshots use the app's made-up demo data (Debug builds launched with `-demo`).
+
 Version 2 changes the approach of the first release: instead of reading the banks live on every question, the Worker keeps an encrypted copy of your history and answers from it. [docs/why-v2.md](docs/why-v2.md) explains why, and what it costs.
 
 > [!IMPORTANT]
@@ -392,14 +400,6 @@ If the client gets a 401 before any login page appears, its redirect URI is miss
 ### 8. Optional: the iOS app
 
 `ios/Finance.xcodeproj` is a SwiftUI iPhone app (iOS 27.3, Swift 6, no third-party packages). It reads the JSON API (`/api/v1`), never MCP, keeps a local copy of the analysed history, and offers balances and spending to Siri, Shortcuts and Spotlight through App Intents. Face ID locks it at launch and on return.
-
-<p>
-<img src="docs/images/ios-home.png" alt="The app's home screen with balances and recent transactions, in demo mode" width="250">
-<img src="docs/images/ios-spending.png" alt="The app's spending screen, in demo mode" width="250">
-<img src="docs/images/ios-recurring.png" alt="The app's recurring payments screen, in demo mode" width="250">
-</p>
-
-The screenshots use the app's made-up demo data (`-demo`, below).
 
 1. In `ios/Finance/Core/Deployment.swift`, set `workerHost` to your Worker's host and `accessTeamDomain` to `<team>.cloudflareaccess.com`.
 2. In Xcode, pick your team under **Signing & Capabilities** and change the bundle identifier from `com.example.finance` (also written in the two test targets' identifiers, `ios/FinanceUITests/SiriEvaluationTests.swift`, `Keychain.swift` and the loggers' subsystem).
