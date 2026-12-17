@@ -36,6 +36,8 @@ export default defineConfig({
     }),
   ],
   test: {
+    // The Worker's tests; the scripts' own run in Node with `bun test scripts`.
+    include: ["test/**/*.test.ts"],
     restoreMocks: true,
     setupFiles: ["./test/apply-migrations.ts"],
   },

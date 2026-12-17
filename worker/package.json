@@ -10,11 +10,12 @@
     "build": "cf build",
     "types": "cf workers types",
     "typecheck": "bun run types && tsc --noEmit && tsc --noEmit -p src/mcp/apps && tsc --noEmit -p scripts",
-    "test": "vitest run",
+    "test": "vitest run && bun test scripts",
     "sizes": "vitest run test/answer-sizes.test.ts --silent=false",
     "check": "bun run typecheck && bun run test && cf deploy --dry-run",
     "migrate": "bun scripts/migrate.ts",
-    "deploy": "bun run migrate && cf deploy"
+    "deploy": "bun run migrate && cf deploy",
+    "setup": "bun scripts/setup.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/ext-apps": "2.0.4",

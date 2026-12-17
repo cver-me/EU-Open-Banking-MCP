@@ -53,7 +53,7 @@ export default defineConfig(({ mode }) => ({
 				name: "finance-sync",
 				schedules: ["20 5,11,17,23 * * *"],
 				jurisdiction: "eu",
-				defaultRetention: { successRetention: "3 days", errorRetention: "14 days" },
+				defaultRetention: { successRetention: "3 days", errorRetention: "3 days" },
 			}),
 		},
 		env: {
@@ -68,20 +68,21 @@ export default defineConfig(({ mode }) => ({
 				// The key that seals the stored history (src/store/) lives in the account's Secrets
 				// Store, where no one can read it back; local runs use .dev.vars.
 				: bindings.secretsStoreSecret({ storeId: deployment.secretsStoreId, secretName: deployment.storeKeySecretName }),
-			// Spending categories per payee (docs/payee-categories.md), from the
-			// Workers AI decision model, through this AI Gateway. Tests provide their own fake.
-			...(mode === "test" ? {} : { AI: bindings.ai() }),
-			AI_GATEWAY_ID: bindings.text(deployment.aiGatewayId),
+			// Payee categories (docs/payee-categories.md), from the Workers AI decision model,
+			// through this AI Gateway; none when deployment.aiGatewayId is null. Tests provide their
+			// own fake.
+			...(mode === "test" || deployment.aiGatewayId === null ? {} : { AI: bindings.ai() }),
+			AI_GATEWAY_ID: bindings.text(deployment.aiGatewayId ?? ""),
 			// Error alerts (src/alerts.ts) through Cloudflare Email Sending: the binding can send only
 			// from deployment.alerts.from and only to deployment.alerts.to, so the Worker cannot mail
-			// anyone else. Tests provide their own fake sender.
-			...(mode === "test"
+			// anyone else; none when deployment.alerts is null. Tests provide their own fake sender.
+			...(mode === "test" || deployment.alerts === null
 				? {}
 				: { ALERT_EMAIL: bindings.sendEmail({ destinationAddress: deployment.alerts.to, allowedSenderAddresses: [deployment.alerts.from] }) }),
 			// The deployed version: part of the API's ETags, so a deploy that changes an answer is never served from the device's copy.
 			CF_VERSION_METADATA: bindings.versionMetadata(),
-			ALERT_EMAIL_TO: bindings.text(deployment.alerts.to),
-			ALERT_EMAIL_FROM: bindings.text(deployment.alerts.from),
+			ALERT_EMAIL_TO: bindings.text(deployment.alerts?.to ?? ""),
+			ALERT_EMAIL_FROM: bindings.text(deployment.alerts?.from ?? ""),
 			ALERT_LINK: bindings.text(`${deployment.url}/setup`),
 			...(mode === "development"
 				? Object.fromEntries(OPTIONAL_SECRETS.map((name) => [name, bindings.secret()]))

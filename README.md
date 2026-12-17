@@ -9,6 +9,16 @@ Version 2 changes the approach of the first release: instead of reading the bank
 > [!IMPORTANT]
 > Treat every deployment as a private financial system. The repository is open source; your Worker, MCP URL, secrets, session IDs, account IDs, and financial data are private.
 
+## Contents
+
+- [Why this exists](#why-this-exists) · [Why Enable Banking](#why-enable-banking) · [Why TrueLayer for UK banks](#why-truelayer-for-uk-banks)
+- [Architecture](#architecture): [stored history and sync](#stored-history-and-sync), [payee categories](#payee-categories)
+- [Tools](#tools): [how the analysis tools read transactions](#how-the-analysis-tools-read-transactions)
+- [JSON API](#json-api)
+- [Choosing providers](#choosing-providers)
+- [Installation](#installation): [before you start](#0-before-you-start), [quick setup](#quick-setup), [by hand](#1-name-the-worker), [connect your banks](#6-connect-your-banks), [UK banks](#6b-optional-uk-banks-through-truelayer), [MCP client](#7-connect-an-mcp-client), [iOS app](#8-optional-the-ios-app)
+- [Verification](#verification) · [Security properties](#security-properties) · [Development](#development) · [Provider scope](#provider-scope)
+
 ## Why this exists
 
 [ChatGPT Finances](https://openai.com/index/personal-finance-chatgpt/) shows what becomes possible when an assistant can reason over real balances and transactions. Its account connection is powered by Plaid and is currently available in the United States.
@@ -38,7 +48,7 @@ Enable Banking covers EEA banks only. For UK accounts, TrueLayer's Data API lets
 ```mermaid
 flowchart LR
   C[ChatGPT, Claude, or another MCP client] --> A[Cloudflare Access]
-  A -->|platform-validated ctx.access| W[Stateless MCP Worker]
+  A -->|platform-validated ctx.access| W[MCP Worker]
   W <-->|sealed rows, one read per tool call| D[(D1 finance-store, EU)]
   W -->|Sync now| S[finance-sync Workflow, EU]
   S -->|sealed rows| D
@@ -55,7 +65,7 @@ flowchart LR
 - Sync → banks: the `finance-sync` Workflow reads the banks every six hours and when the owner asks for **Sync now** (on `/setup`, or through a link from `finance_setup`). Each provider is its own step, so one failing leaves the other's accounts updated.
 - Sync and setup → Enable Banking: a one-hour RS256 JWT signed from a private key stored as a Worker secret. Signing is shared across the calls of one sync step or one setup request; tokens are never stored.
 - Storage: D1 holds everything the Worker keeps, in the EU jurisdiction: the stored history (below), the account list, the bank connections (Enable Banking session IDs, and TrueLayer token records sealed with `TOKEN_ENCRYPTION_KEY`), payee categories, sync runs and alert markers. There is no KV: D1 always reads its latest write, so a sync never misses a bank connected moments before or reuses a TrueLayer refresh token already replaced.
-- PSU headers: Sync now forwards the owner's IP and User-Agent as Enable Banking's `Psu-Ip-Address` and `Psu-User-Agent` (TrueLayer: the IP as `X-PSU-IP`), so the bank treats the read as asked for by the owner. That context is sealed with the store key into the Workflow instance, kept 3 days (14 when it fails), and never logged. Scheduled runs send none.
+- PSU headers: Sync now forwards the owner's IP and User-Agent as Enable Banking's `Psu-Ip-Address` and `Psu-User-Agent` (TrueLayer: the IP as `X-PSU-IP`), so the bank treats the read as asked for by the owner. That context is sealed with the store key into the Workflow instance, kept 3 days, and never logged. Scheduled runs send none.
 
 Responses use `Cache-Control: no-store`. API answers read from the stored data (accounts, balances, transactions, analysis, payees) instead carry `Cache-Control: private, no-cache` and an `ETag`: the store's data version, which every write replaces, today's date and the deployed Worker version (`CF_VERSION_METADATA`), so a deploy is never answered with an old copy. A request whose `If-None-Match` names it, weak or not, gets `304 Not Modified` without the read. Live answers (status, connections, banks) carry none.
 
@@ -71,9 +81,9 @@ Banks share about 90 days of history and forget it when a consent is renewed, so
 - **Coverage:** banks often accept a two-year request and answer with about 90 days. Days before an account's stored history are reported as `history_unavailable`, with `lateAccounts` naming each account and its `storedFrom`, not as days without payments; an account the sync has not read yet is `not_synced`.
 - **Alerts:** an email through Cloudflare Email Sending, locked in `deployment.ts` to one recipient and one sender, when the store is unavailable, the Worker's configuration is invalid, a scheduled sync fails, an account has not been synced for over 24 hours, or a bank connection expires soon or needs reconnecting. It holds codes, counts and bank names, never amounts, payees or account IDs, and each problem is mailed at most once per window.
 
-### Spending categories
+### Payee categories
 
-Each payee gets one spending category (groceries, eating_out, transport…), decided after each sync by a Workers AI decision model through an AI Gateway named `finance`, or set by the owner, whose choice always wins. See [docs/payee-categories.md](docs/payee-categories.md).
+Each payee gets one spending category (groceries, eating_out, transport…) and, for money it sends, one income category (work, family, money_back…), decided after each sync by a Workers AI decision model through the deployment's AI Gateway, or set by the owner, whose choice always wins. Money back (cashback, a share paid back) then counts as a refund rather than income. See [docs/payee-categories.md](docs/payee-categories.md) and [docs/income-categories.md](docs/income-categories.md).
 
 - **What leaves the Worker:** for each payee with spending, its name, up to five of its descriptions, the banks' payment types, typical amounts, dates, bank names and the account holder names the banks report; no account IDs or balances. Descriptions can still carry a payee's IBAN (Italian transfer wording does). The gateway logs keep each question and answer, so a wrong answer can be explained; whether those logs stay in the EU is not documented.
 - **Web search:** when the model is unsure about a payee paid by card, that payee's name alone is searched once through the gateway (Linkup, zero data retention). Names of people are never searched.
@@ -93,8 +103,8 @@ Each payee gets one spending category (groceries, eating_out, transport…), dec
 | `finance_get_spending_breakdown` | Largest payees, categories, accounts, kinds or bank transaction types for money out or in, with shares and change | Any range of the stored history plus the comparison, 50 groups a currency, 50 supporting transactions (largest groups first) |
 | `finance_list_recurring` | Subscriptions, bills, income and regular transfers that repeat on a schedule, their price changes, and what is due before a date; payments refunded in full are left out, and those that stopped in the last three months are listed as stopped | All stored history by default, or the last months asked; each typical amount from its last year since its latest price change; upcoming at most 92 days ahead |
 | `finance_review_activity` | Possible duplicates, fees, price rises, missed regular payments, unusual and large payments, new payees; payments refunded in full are left out | Any range of the stored history plus up to 6 months of baseline, 10 findings per type |
-| `finance_list_payee_categories` | Each payee's spending category, who decided it and how sure the model was | The whole history, or the last months asked; 150 payees, busiest first (1000 in the app) |
-| `finance_set_payee_category` | Set or clear the owner's category for one payee | One payee per call |
+| `finance_list_payee_categories` | Each payee's spending category, or with `direction: "in"` its income category, who decided it and how sure the model was | The whole history, or the last months asked; 150 payees, busiest first (1000 in the app) |
+| `finance_set_payee_category` | Set or clear the owner's category for one payee, in the spending or the income list | One payee per call |
 | `finance_set_same_payee` | Count one payee under another (one merchant, two names), or keep it apart | One payee per call |
 | `finance_get_status` | Whether the stored history works, what it holds, the accounts behind (not read for over 24 hours, the alert email's rule) and the last sync's problems (kinds such as `consent_ended`, not provider error codes), which banks can be connected, alerts, and every bank connection (read live) with its state, ID and accounts | — |
 | `finance_show_spending` | An interactive spending or income chart (an MCP App: Claude and ChatGPT show it in the conversation) by category or payee, against the period before by default or the same dates a year earlier; the owner can switch spending and income, change the period, grouping and currency, and open a group's transactions. Clients without MCP Apps get the same answer as `finance_get_spending_breakdown` | Any range of the stored history plus the comparison, 12 groups |
@@ -120,7 +130,7 @@ Longer guidance is an MCP skill (the `io.modelcontextprotocol/skills` extension,
 The analysis tools count in the Worker, so an agent gets totals and patterns instead of paging through records. Each transaction gets:
 
 - **A payee.** The counterparty, or a name read from the description (for example Italian card payments, "… PRESSO <merchant>"), without card numbers, dates, references or company suffixes, so one merchant is one payee. Its key works as `payeeKey` in `finance_search_transactions`.
-- **A category.** One per payee for spending (groceries, eating_out, transport…), decided by a Workers AI model or by the owner, plus income, fees, cash and transfers from the kind; see [docs/payee-categories.md](docs/payee-categories.md). It works as `category` in `finance_search_transactions`.
+- **A category.** The payee's spending or income category, decided by a Workers AI model or by the owner, or fees, cash and transfers from the kind; see [docs/payee-categories.md](docs/payee-categories.md) and [docs/income-categories.md](docs/income-categories.md). It works as `category` in `finance_search_transactions`.
 - **A kind.** `spending`, `income`, `refund`, `fee`, `cash_withdrawal` or `internal_transfer`, with a `kindReason` an agent can overrule. Transfers between the owner's accounts are found by a debit and credit of the same amount within four days, a counterparty named exactly like an account holder (or a joint account naming them first), or a bank's own wording for pockets, savings and exchanges. They never count as income or spending.
 
 Bank and language wording (fees, cash, refunds in English, Italian, German, French, Spanish, Dutch and Portuguese) lives in one table, [`src/analysis/wording.ts`](worker/src/analysis/wording.ts). Every rule names its bank or language and has a synthetic test, and comes from published or observed conventions, never from one person's transactions.
@@ -192,13 +202,25 @@ Installation establishes four separate trust relationships: the Worker proves it
 | Enable Cloudflare Access and Managed OAuth | MCP client → Worker identity | The private Worker rejects callers who are not explicitly allowed |
 | Connect each bank through `/setup`, then Sync now | Bank consent, an active Enable Banking session, and the first full read | Whitelisting limits scope; bank authorization actually grants API access |
 
-Every value that ties the Worker to you lives in one file, `worker/deployment.ts`, which ships with placeholders. The steps below fill it in as you create each resource. Run every command from `worker/`.
+Every value that ties the Worker to you lives in one file, `worker/deployment.ts`, which ships with placeholders. Run every command from `worker/`.
+
+### Quick setup
+
+After step 0, one command does the rest of steps 1 to 5 and fills in `deployment.ts`:
+
+```sh
+bun run setup
+```
+
+It signs you in with `cf`, then creates or reuses the D1 database, the store key, the AI Gateway and the alert address, deploys, protects the Worker with Access (Managed OAuth, with Claude's, ChatGPT's and the iOS app's redirect URIs and any localhost client), and sets the Worker's secrets. It stops and says what to do for the steps only a browser can do: opening Secrets Store once, Zero Trust onboarding, onboarding the alert domain, and registering the Enable Banking or TrueLayer application. It can also fill in the iOS app's `Deployment.swift`. Secrets are typed hidden or generated, and reach `cf` through stdin or a temporary file only you can read; the store key is never shown.
+
+Run it again at any time: it reuses what exists, never replaces the store key or `TOKEN_ENCRYPTION_KEY`, and leaves an existing Access application as it is. When it is done, continue with step 6. The steps below are the same setup by hand, and say what each resource is for.
 
 ### 0. Before you start
 
 You need:
 
-- **A Cloudflare account** on the **Workers Paid** plan ($5 a month). Workers Free allows 10 ms of CPU per request, and the analysis tools need far more: on one real deployment with over a year of history, the median request took 14 ms of CPU, one in ten over 250 ms and the slowest over a second, so most tool calls would fail on Free.
+- **A Cloudflare account** on the **Workers Paid** plan ($5 a month). The sync is a scheduled Workflow, which Cloudflare runs only on Workers Paid (a deploy on Free is refused). And Workers Free allows 10 ms of CPU per request, while the analysis tools need far more: on one real deployment with over a year of history, the median request took 14 ms of CPU, one in ten over 250 ms and the slowest over a second, so most tool calls would fail on Free.
 - **Zero Trust** set up on that account (dashboard → **Zero Trust**). Onboarding asks for a team name and a plan; the Free plan is enough, though it asks for payment details. Your team domain is `<team>.cloudflareaccess.com` (shown under **Zero Trust → Settings**).
 - **A domain on Cloudflare** in the same account, for the alert emails' sender address. It must not already receive mail through another provider (onboarding refuses a domain with someone else's MX records), so a subdomain such as `finance.example.com` is the easy choice.
 - **An Enable Banking account** for EU banks, and/or a **TrueLayer** account for UK banks.
@@ -247,7 +269,7 @@ npx cf d1 create --name finance --jurisdiction eu
 
 Put the database's UUID from the output in `databaseId` (`npx cf d1 list` shows it again). The Worker binds it by ID, so a deploy fails rather than creating an empty database if it is ever missing.
 
-**Store key**, which seals the stored history. `cf` cannot create a Secrets Store yet (`cf secrets-store stores` only lists and reads them): open **Secrets Store** in the dashboard once, which creates the account's store, then find its ID and add the key, generated inline so it never appears on screen or in your shell history:
+**Store key**, which seals the stored history. `cf` cannot create a Secrets Store yet (`cf secrets-store stores` only lists and reads them): open **Storage & databases → Secrets Store** in the dashboard once, which creates the account's store (the page then shows its Store ID), then find its ID and add the key, generated inline so it never appears on screen or in your shell history:
 
 ```sh
 npx cf secrets-store stores list
@@ -260,7 +282,8 @@ Put the store ID in `secretsStoreId` (the name is already `storeKeySecretName`).
 
 ```sh
 npx cf ai-gateway gateways create --id finance --authentication --collect-logs \
-  --cache-ttl 0 --workers-ai-billing-mode unified \
+  --cache-ttl 0 --cache-invalidate-on-update false \
+  --rate-limiting-interval 0 --rate-limiting-limit 0 --workers-ai-billing-mode unified \
   --log-management 10000 --log-management-strategy DELETE_OLDEST
 ```
 
@@ -269,7 +292,7 @@ npx cf ai-gateway gateways create --id finance --authentication --collect-logs \
 - **Credits Available → Manage → Top-up credits**: a few dollars cover months (deciding a few hundred payees costs under $0.10). Unified billing needs a card as the primary payment method; PayPal and wallets are refused. Keep a few dollars in: the gateway refuses calls when the balance runs low.
 - The gateway → **Policies → Add policy**: **Everyone**, **Allow until capped**, a daily cap such as $1, so a runaway loop cannot drain the credits.
 
-Put the gateway's ID in `aiGatewayId` if you chose another. AI Gateway API tokens cannot be scoped to one gateway: any token with AI Gateway Run can spend the credits and any with AI Gateway Read can read the logs (which hold payee names), so keep those permissions off tokens that do not need them. See [docs/payee-categories.md](docs/payee-categories.md#ai-gateway). To run without categories, remove the `AI` binding from `cloudflare.config.ts`: payees then stay uncategorised.
+Put the gateway's ID in `aiGatewayId` if you chose another. AI Gateway API tokens cannot be scoped to one gateway: any token with AI Gateway Run can spend the credits and any with AI Gateway Read can read the logs (which hold payee names), so keep those permissions off tokens that do not need them. See [docs/payee-categories.md](docs/payee-categories.md#ai-gateway). To run without categories, set `aiGatewayId` to `null`: payees then stay uncategorised.
 
 **Email Sending**, for alerts when a sync fails or a bank's consent is about to end:
 
@@ -277,26 +300,27 @@ Put the gateway's ID in `aiGatewayId` if you chose another. AI Gateway API token
 2. **Email Routing → Destination Addresses**: add your own address and confirm it from the verification email.
 3. Put a sender on that domain in `alerts.from` (for example `alerts@finance.example.com`) and your address in `alerts.to`. The binding can mail only that one address.
 
-Alerts are the only reason for the domain. To run without them, remove the `ALERT_EMAIL` binding from `cloudflare.config.ts`: the Worker then sends no email, and `/setup` and `finance_get_status` still report failed syncs and expiring consents.
+Alerts are the only reason for the domain. To run without them, set `alerts` to `null`: the Worker then sends no email, and `/setup` and `finance_get_status` still report failed syncs and expiring consents.
 
 ### 4. Deploy
 
-1. Write the secrets to a local `secrets.json` (git ignores it). This builds it without hand-escaping the key; leave out the Enable Banking values for a UK-only deployment:
+1. Deploy with the two Access secrets a production deploy requires (`--secrets-file` uploads only those, the ones `cloudflare.config.ts` declares for production):
 
    ```sh
-   node -e 'const fs=require("fs");fs.writeFileSync("secrets.json",JSON.stringify({ENABLE_BANKING_APPLICATION_ID:process.argv[1],ENABLE_BANKING_PRIVATE_KEY_PEM:fs.readFileSync("private.pem","utf8"),ACCESS_OWNER_EMAILS:process.argv[2],ACCESS_AUD:"set-in-step-5"}))' <application-uuid> <your-access-email>
-   ```
-
-   `ACCESS_OWNER_EMAILS` is the identity you will log in to Access with (several, comma-separated). `ACCESS_AUD` only exists once Access protects the Worker (step 5); a production deploy refuses to go out without both, so it starts as a placeholder, and until it is replaced the Worker refuses every request with `403 owner_required`.
-
-2. Deploy, then delete the file:
-
-   ```sh
+   printf '{"ACCESS_OWNER_EMAILS":"%s","ACCESS_AUD":"set-in-step-5"}' <your-access-email> > secrets.json
    bun run deploy -- --secrets-file secrets.json
    rm secrets.json
    ```
 
-   `bun run deploy` applies the D1 migrations, then deploys the Worker and the `finance-sync` Workflow with its schedule. Later deploys keep the secrets already set.
+   `ACCESS_OWNER_EMAILS` is the identity you will log in to Access with (several, comma-separated). `ACCESS_AUD` only exists once Access protects the Worker (step 5), so it starts as a placeholder, and until it is replaced the Worker refuses every request with `403 owner_required`. `bun run deploy` applies the D1 migrations, then deploys the Worker and the `finance-sync` Workflow with its schedule. Later deploys keep the secrets already set.
+
+2. Set the Enable Banking secrets (skip for a UK-only deployment). `cf` reads a secret's value from stdin, so it stays off the command line:
+
+   ```sh
+   printf %s <application-uuid> | npx cf workers secrets update ENABLE_BANKING_APPLICATION_ID --worker <worker-name> --type secret_text
+   npx cf workers secrets update ENABLE_BANKING_PRIVATE_KEY_PEM --worker <worker-name> --type secret_text < private.pem
+   openssl rand -base64 32 | npx cf workers secrets update TOKEN_ENCRYPTION_KEY --worker <worker-name> --type secret_text
+   ```
 
 ### 5. Protect the Worker with Cloudflare Access
 
@@ -307,10 +331,9 @@ Access is required. Until it is attached, the Worker fails closed with `403 acce
 3. Copy the application's audience tag (**Additional settings → Application Audience (AUD) Tag**) into the Worker:
 
    ```sh
-   npx cf workers secrets update ACCESS_AUD --worker <worker-name>
+   printf %s <aud-tag> | npx cf workers secrets update ACCESS_AUD --worker <worker-name> --type secret_text
    ```
-
-   It asks for the type (secret text) and the value. Opening `https://<your-worker>/setup` should now pass Access and show the setup page; if it still says `owner_required`, run `bun run deploy` once.
+ Opening `https://<your-worker>/setup` should now pass Access and show the setup page; if it still says `owner_required`, run `bun run deploy` once.
 
 Managed OAuth publishes the discovery metadata MCP clients use. Cloudflare validates each request before the Worker runs; the Worker checks the audience and your email again and fails closed.
 
@@ -336,7 +359,7 @@ Enable Banking covers EEA banks only. UK accounts can be added through TrueLayer
    https://<your-worker>/callback/truelayer
    ```
 
-2. Add `TRUELAYER_CLIENT_ID`, `TRUELAYER_CLIENT_SECRET` and a fresh `TOKEN_ENCRYPTION_KEY` (`openssl rand -base64 32`) to a `secrets.json`, deploy with `bun run deploy -- --secrets-file secrets.json`, and delete the file. The client ID and secret must be set together, and TrueLayer will not start without `TOKEN_ENCRYPTION_KEY`. A `sandbox-` client ID switches the Worker to TrueLayer's sandbox and adds Mock Bank.
+2. Set `TRUELAYER_CLIENT_ID` and `TRUELAYER_CLIENT_SECRET` as in step 4 (`printf %s <value> | npx cf workers secrets update <NAME> --worker <worker-name> --type secret_text`), and `TOKEN_ENCRYPTION_KEY` if step 4 did not. The client ID and secret must be set together, and TrueLayer will not start without `TOKEN_ENCRYPTION_KEY`. A `sandbox-` client ID switches the Worker to TrueLayer's sandbox and adds Mock Bank.
 3. Open `/setup`, choose **Connect a UK bank**, and authorize at the bank. The callback validates `state`, completes a PKCE code exchange with the `offline_access` scope, and stores the encrypted refresh token in D1. Then press **Sync now**.
 
 UK accounts appear in the same tools with IDs prefixed `tl-a-` (bank accounts) or `tl-c-` (cards). UK consent must be reconfirmed every 90 days: `/setup` shows the expiry date, warns 14 days ahead, and has a **Reconnect** button. Most UK banks only share history older than 90 days shortly after connecting. Rotating `TOKEN_ENCRYPTION_KEY` makes stored TrueLayer connections unreadable (reconnect them afterwards); it does not touch the stored history, which the store key seals.
@@ -379,7 +402,7 @@ There is intentionally no `/health` endpoint. Cloudflare Workers do not require 
 
 - Nothing can move money. The MCP tools change only the owner's notes, payee categories, which payee names count as one payee, account names and, when the owner asks, bank connections: removing one, or handing out a one-time link to connect one or to sync. There are no payment, generic HTTP or CORS paths.
 - No tool reads account data from a bank: data tools read the stored copy, and only `finance_get_status` and `finance_setup` call the providers, for connection states and authorization. Only the sync reads accounts, and only through documented read calls; setup can only start, complete, and close account authorization.
-- Fixed upstream origins: bank requests can only go to `https://api.enablebanking.com` and, when configured, `https://auth.truelayer.com` and `https://api.truelayer.com` (or their sandbox equivalents). Every other outbound call goes through a Cloudflare binding: Workers AI and web search through the `finance` AI Gateway, and Email Sending locked to one recipient.
+- Fixed upstream origins: bank requests can only go to `https://api.enablebanking.com` and, when configured, `https://auth.truelayer.com` and `https://api.truelayer.com` (or their sandbox equivalents). Every other outbound call goes through a Cloudflare binding: Workers AI and web search through the deployment's AI Gateway, and Email Sending locked to one recipient.
 - Owner check in code behind Access: the Access audience and the owner's email are checked again, and every request fails closed when Cloudflare did not validate it. `/mcp` refuses requests whose `Origin` is another site; setup and callback routes validate origin and `state`.
 - Account enforcement: every supplied account ID must be in the stored account list, which the sync builds from the bank connections made at `/setup`.
 - Authorization codes are exchanged immediately and never persisted.
