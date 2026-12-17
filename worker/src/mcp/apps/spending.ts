@@ -5,6 +5,11 @@
 // what, grouping or period calls the tool again through the host; a change of currency only
 // redraws. Either way the model is told what is on screen.
 //
+// Hosts that keep a page's state (viewState) get the owner's view back when they draw the chart
+// again, after a reload or in a reopened conversation: the arguments, the currency and the open
+// group, never amounts. The chart first shows the answer the host gives it, then asks again for
+// the saved view if it differs.
+//
 // Payee names and descriptions come from banks and merchants: they go into the page as text
 // (textContent), never as markup.
 import { App, applyDocumentTheme, applyHostFonts, applyHostStyleVariables, type McpUiHostContext } from "@modelcontextprotocol/ext-apps";
@@ -16,6 +21,16 @@ type Change = NonNullable<Group["change"]>;
 type ToolResult = Awaited<ReturnType<App["callServerTool"]>>;
 
 const TRANSACTIONS_SHOWN = 25;
+/** Waits this long after the last change before saving the view, so a run of clicks saves once. */
+const SAVE_DELAY_MS = 500;
+
+/** The view the host keeps for the chart: what the owner chose, never what the answer held. */
+interface SavedView {
+  version: 1;
+  args: Args;
+  currency?: string;
+  open?: string;
+}
 
 /** Each category's colour: soft tones, as on Claude's Personal Finance cards. Names come from the server. */
 const CATEGORY_COLORS: Readonly<Record<Category, string>> = {
@@ -65,6 +80,9 @@ let request = 0;
 /** Which answer is on screen: a group's transactions that arrive for an older one are dropped. */
 let shownAnswer = 0;
 const searches = new Map<string, Search | Error>();
+/** Whether the saved view has been looked at: only the first answer the host gives restores it. */
+let restored = false;
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
 const main = document.createElement("main");
 document.body.append(main);
@@ -81,7 +99,11 @@ app.onhostcontextchanged = (context) => {
   applyContext(context);
   render();
 };
-app.ontoolresult = (result) => show(result);
+app.ontoolresult = (result) => {
+  if (!show(result) || restored) return;
+  restored = true;
+  void restore();
+};
 app.ontoolcancelled = () => {
   if (data === undefined) showError("The chart was cancelled.");
 };
@@ -142,7 +164,10 @@ async function load(next: Args): Promise<void> {
   render();
   try {
     const result = await app.callServerTool({ name: SPENDING_TOOL, arguments: { ...next } });
-    if (mine === request && show(result) && args !== undefined) tell(args);
+    if (mine === request && show(result) && args !== undefined) {
+      tell(args);
+      saveView();
+    }
   } catch (failure) {
     if (mine === request) showError(messageOf(failure));
   }
@@ -153,6 +178,7 @@ async function openGroup(group: Group): Promise<void> {
   if (args === undefined) return;
   open = open === group.key ? undefined : group.key;
   render();
+  saveView();
   if (open === undefined || searches.has(group.key)) return;
   const answer = shownAnswer;
   try {
@@ -166,6 +192,64 @@ async function openGroup(group: Group): Promise<void> {
     searches.set(group.key, new Error(messageOf(failure)));
   }
   render();
+}
+
+/**
+ * Puts back the view the host kept, if any: asks again for its arguments when they differ from
+ * the answer on screen, then picks its currency and opens its group.
+ */
+async function restore(): Promise<void> {
+  const saved = savedView(app.getHostContext()?.viewState);
+  if (saved === undefined || args === undefined) return;
+  if (!sameArgs(saved.args, args)) {
+    await load(saved.args);
+    if (!sameArgs(saved.args, args)) return;
+  }
+  if (saved.currency !== undefined) currency = saved.currency;
+  render();
+  const group = saved.open === undefined || currency === undefined
+    ? undefined
+    : data?.byCurrency[currency]?.groups.find(({ key }) => key === saved.open);
+  if (group !== undefined) await openGroup(group);
+}
+
+/** Saves the view with the host, a moment after the last change, when the host keeps one. */
+function saveView(): void {
+  const keeps = app.getHostCapabilities()?.viewState;
+  if (keeps === undefined || keeps.readOnly === true || args === undefined) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    if (args === undefined) return;
+    const view: SavedView = {
+      version: 1,
+      args,
+      ...(currency === undefined ? {} : { currency }),
+      ...(open === undefined ? {} : { open }),
+    };
+    app.setViewState({ ...view }).catch((failure: unknown) => console.error("setViewState failed", failure));
+  }, SAVE_DELAY_MS);
+}
+
+/** A saved view this page wrote, or undefined: the host hands back whatever was stored. */
+function savedView(state: Record<string, unknown> | null | undefined): SavedView | undefined {
+  if (state?.version !== 1 || typeof state.args !== "object" || state.args === null) return undefined;
+  const saved = state.args as Record<string, unknown>;
+  const text = (value: unknown): value is string => typeof value === "string";
+  if (!text(saved.dateFrom) || !text(saved.dateTo) || !text(saved.compareTo)) return undefined;
+  if (saved.groupBy !== "category" && saved.groupBy !== "payee") return undefined;
+  if (saved.direction !== "out" && saved.direction !== "in") return undefined;
+  if (saved.accountId !== undefined && !text(saved.accountId)) return undefined;
+  return {
+    version: 1,
+    args: saved as unknown as Args,
+    ...(text(state.currency) ? { currency: state.currency } : {}),
+    ...(text(state.open) ? { open: state.open } : {}),
+  };
+}
+
+function sameArgs(a: Args, b: Args): boolean {
+  return a.dateFrom === b.dateFrom && a.dateTo === b.dateTo && a.groupBy === b.groupBy
+    && a.direction === b.direction && a.compareTo === b.compareTo && a.accountId === b.accountId;
 }
 
 function render(): void {
@@ -225,6 +309,7 @@ function menu(shown: Args, periods: Array<[string, string, string]>, preset: str
       currency = code;
       render();
       tell(shown);
+      saveView();
     }));
   }
   if (data?.dataAsOf !== undefined) {

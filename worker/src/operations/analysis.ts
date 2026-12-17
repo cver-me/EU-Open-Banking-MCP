@@ -10,7 +10,7 @@ import { PublicError } from "../errors";
 import { accountIdSchema, isoDateSchema, nonNegativeDecimalAmountSchema } from "../finance";
 import { addDays, differenceInDays, todayIsoDate } from "../lib/dates";
 import { formatAmount, Money } from "../lib/money";
-import { analyze, coverageOf, coverageSchema, dateRangeSchema, MAX_LOOKBACK_MONTHS, rangeDays } from "./common";
+import { analyze, checkDateRange, coverageOf, coverageSchema, dateRangeSchema, MAX_LOOKBACK_MONTHS, rangeDays } from "./common";
 import { operation } from "./operation";
 import { WHOLE_HISTORY } from "../store/stored-reads";
 
@@ -122,12 +122,16 @@ export const getSpendingBreakdown = operation({
 /** Groups a chart shows; the rest are combined in otherGroups ("N more"). */
 const CHART_GROUPS = 12;
 
-export const showSpendingInput = dateRangeSchema.extend({
+// The dates have defaults so a host can open the chart with no arguments, from its own UI (the
+// tool's entrypoints, src/mcp/apps.ts): this month so far, in UTC as the Worker counts today.
+export const showSpendingInput = z.object({
+  dateFrom: isoDateSchema.default(() => `${todayIsoDate().slice(0, 8)}01`).describe("Inclusive start date in YYYY-MM-DD format; default the 1st of this month"),
+  dateTo: isoDateSchema.default(() => todayIsoDate()).describe("Inclusive end date in YYYY-MM-DD format; default today"),
   accountId: accountIdSchema.optional().describe("One account; omit for all accounts"),
   groupBy: breakdownGroupBySchema.unwrap().extract(["category", "payee"]).default("category"),
   direction: breakdownDirectionSchema.unwrap().default("out").describe("out: spending; in: income"),
   compareTo: compareToSchema.unwrap().default("previous_period"),
-});
+}).superRefine(checkDateRange);
 
 // MCP only: the page it shows is src/mcp/apps/spending.ts. The model reads the same answer as
 // finance_get_spending_breakdown, and what the chart shows, so a client that shows no page still

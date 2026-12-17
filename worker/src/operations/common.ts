@@ -108,19 +108,22 @@ export const dateRangeSchema = z
     dateFrom: isoDateSchema.describe("Inclusive start date in YYYY-MM-DD format"),
     dateTo: isoDateSchema.describe("Inclusive end date in YYYY-MM-DD format"),
   })
-  .superRefine(({ dateFrom, dateTo }, context) => {
-    const days = rangeDays({ dateFrom, dateTo });
-    const today = todayIsoDate();
-    if (dateFrom > today) {
-      context.addIssue({
-        code: "custom",
-        path: ["dateFrom"],
-        // Models often do not know today's date; say it so the next call can be right.
-        message: `dateFrom must not be in the future; today is ${today} (UTC)`,
-      });
-    }
-    if (days < 1) context.addIssue({ code: "custom", message: "dateTo must not precede dateFrom" });
-    if (days > MAX_DATE_RANGE_DAYS) {
-      context.addIssue({ code: "custom", message: `Date range cannot exceed ${MAX_DATE_RANGE_DAYS} days` });
-    }
-  });
+  .superRefine(checkDateRange);
+
+/** What every date range must be: starting no later than today, in order, and not too long. */
+export function checkDateRange({ dateFrom, dateTo }: DateRange, context: z.RefinementCtx): void {
+  const days = rangeDays({ dateFrom, dateTo });
+  const today = todayIsoDate();
+  if (dateFrom > today) {
+    context.addIssue({
+      code: "custom",
+      path: ["dateFrom"],
+      // Models often do not know today's date; say it so the next call can be right.
+      message: `dateFrom must not be in the future; today is ${today} (UTC)`,
+    });
+  }
+  if (days < 1) context.addIssue({ code: "custom", message: "dateTo must not precede dateFrom" });
+  if (days > MAX_DATE_RANGE_DAYS) {
+    context.addIssue({ code: "custom", message: `Date range cannot exceed ${MAX_DATE_RANGE_DAYS} days` });
+  }
+}
