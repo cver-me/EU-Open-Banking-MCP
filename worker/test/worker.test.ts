@@ -65,7 +65,7 @@ describe("Worker boundary", () => {
           inputSchema?: { type?: string; additionalProperties?: boolean; required?: string[]; properties?: Record<string, { enum?: string[]; format?: string }> };
           outputSchema?: { properties?: Record<string, { description?: string; items?: { properties?: Record<string, { enum?: string[]; description?: string }> } }> };
           annotations?: Record<string, boolean>;
-          _meta?: { ui?: { resourceUri?: string; entrypoints?: Array<{ type: string }> } };
+          _meta?: { ui?: { resourceUri?: string; entrypoints?: Array<{ type: string }> }; "openai/ui"?: { entrypoints?: Array<{ type: string }> } };
         }>;
       };
     };
@@ -146,6 +146,7 @@ describe("Worker boundary", () => {
     // is required.
     const chart = result.tools.find(({ name }) => name === "finance_show_spending");
     expect(chart?._meta?.ui?.entrypoints).toEqual([{ type: "global" }, { type: "thread" }]);
+    expect(chart?._meta?.["openai/ui"]?.entrypoints).toEqual([{ type: "global" }, { type: "thread" }]);
     expect(chart?.inputSchema?.required ?? []).toEqual([]);
     for (const name of ["finance_get_cash_flow", "finance_get_spending_breakdown", "finance_list_recurring", "finance_review_activity"]) {
       const tool = result.tools.find((candidate) => candidate.name === name);

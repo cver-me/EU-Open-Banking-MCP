@@ -104,6 +104,11 @@ app.ontoolresult = (result) => {
   restored = true;
   void restore();
 };
+// A save still waiting would be lost when the host removes the chart: send it first.
+app.onteardown = async () => {
+  await writeView();
+  return {};
+};
 app.ontoolcancelled = () => {
   if (data === undefined) showError("The chart was cancelled.");
 };
@@ -218,16 +223,28 @@ function saveView(): void {
   const keeps = app.getHostCapabilities()?.viewState;
   if (keeps === undefined || keeps.readOnly === true || args === undefined) return;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    if (args === undefined) return;
-    const view: SavedView = {
-      version: 1,
-      args,
-      ...(currency === undefined ? {} : { currency }),
-      ...(open === undefined ? {} : { open }),
-    };
-    app.setViewState({ ...view }).catch((failure: unknown) => console.error("setViewState failed", failure));
-  }, SAVE_DELAY_MS);
+  saveTimer = setTimeout(() => void writeView(), SAVE_DELAY_MS);
+}
+
+/**
+ * Sends the view now, and stops a save still waiting: the host closes the chart by asking it
+ * to tear down, and a save made then is answered before the chart goes. Skips a view larger
+ * than the host keeps (maxBytes, measured as the spec does: UTF-8 JSON).
+ */
+async function writeView(): Promise<void> {
+  if (saveTimer === undefined) return;
+  clearTimeout(saveTimer);
+  saveTimer = undefined;
+  const keeps = app.getHostCapabilities()?.viewState;
+  if (keeps === undefined || keeps.readOnly === true || args === undefined) return;
+  const view: SavedView = {
+    version: 1,
+    args,
+    ...(currency === undefined ? {} : { currency }),
+    ...(open === undefined ? {} : { open }),
+  };
+  if (new TextEncoder().encode(JSON.stringify(view)).length > keeps.maxBytes) return;
+  await app.setViewState({ ...view }).catch((failure: unknown) => console.error("setViewState failed", failure));
 }
 
 /** A saved view this page wrote, or undefined: the host hands back whatever was stored. */
