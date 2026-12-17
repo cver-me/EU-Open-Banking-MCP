@@ -4,6 +4,8 @@ A self-hosted MCP server for your own European bank accounts through [Enable Ban
 
 The repository holds two projects: the Worker in [`worker/`](worker/) (run every `bun` and `cf` command there; paths below are relative to it unless they say otherwise) and an optional native iPhone app in [`ios/`](ios/) that reads the same data through the Worker's JSON API.
 
+Version 2 changes the approach of the first release: instead of reading the banks live on every question, the Worker keeps an encrypted copy of your history and answers from it. [docs/why-v2.md](docs/why-v2.md) explains why, and what it costs.
+
 > [!IMPORTANT]
 > Treat every deployment as a private financial system. The repository is open source; your Worker, MCP URL, secrets, session IDs, account IDs, and financial data are private.
 
