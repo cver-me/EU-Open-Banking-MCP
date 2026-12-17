@@ -177,7 +177,7 @@ Each provider is optional. Configure EU banks, UK banks, or both:
 
 `TOKEN_ENCRYPTION_KEY` is a shared setting, not part of one provider: any provider that stores credentials (today, TrueLayer) seals them with it and refuses to start without it. It is separate from the store key, which seals the bank data itself.
 
-`/setup` shows only the configured providers. With none configured, it lists the secrets to set and the sync has nothing to read, so the tools have no accounts to report. A partly configured provider (for example, a client ID without its secret) makes `/setup` answer `503` and sends an alert, so a typo cannot silently disable a provider; the tools keep answering from the stored copy. For a UK-only deployment, skip the Enable Banking steps below and follow [UK banks through TrueLayer](#5b-optional-uk-banks-through-truelayer).
+`/setup` shows only the configured providers. With none configured, it lists the secrets to set and the sync has nothing to read, so the tools have no accounts to report. A partly configured provider (for example, a client ID without its secret) makes `/setup` answer `503` and sends an alert, so a typo cannot silently disable a provider; the tools keep answering from the stored copy. For a UK-only deployment, skip the Enable Banking steps below and follow [UK banks through TrueLayer](#6b-optional-uk-banks-through-truelayer).
 
 ## Installation
 
@@ -192,126 +192,170 @@ Installation establishes four separate trust relationships: the Worker proves it
 | Enable Cloudflare Access and Managed OAuth | MCP client → Worker identity | The private Worker rejects callers who are not explicitly allowed |
 | Connect each bank through `/setup`, then Sync now | Bank consent, an active Enable Banking session, and the first full read | Whitelisting limits scope; bank authorization actually grants API access |
 
-### 1. Prepare Cloudflare and Enable Banking
+Every value that ties the Worker to you lives in one file, `worker/deployment.ts`, which ships with placeholders. The steps below fill it in as you create each resource. Run every command from `worker/`.
+
+### 0. Before you start
 
 You need:
 
-- a Cloudflare account with a `workers.dev` subdomain and Zero Trust;
-- an Enable Banking restricted-production application;
-- the application's UUID and RSA private key.
+- **A Cloudflare account** on the **Workers Paid** plan. The sync Workflow keeps failed runs for 14 days so you can see what went wrong, and the Free plan keeps Workflow state for 3 days only. On Free, set `errorRetention` to `"3 days"` in `cloudflare.config.ts`.
+- **Zero Trust** set up on that account (dashboard → **Zero Trust**). Onboarding asks for a team name and a plan; the Free plan is enough, though it asks for payment details. Your team domain is `<team>.cloudflareaccess.com` (shown under **Zero Trust → Settings**).
+- **A domain on Cloudflare** in the same account, for the alert emails' sender address. It must not already receive mail through another provider (onboarding refuses a domain with someone else's MX records), so a subdomain such as `finance.example.com` is the easy choice.
+- **An Enable Banking account** for EU banks, and/or a **TrueLayer** account for UK banks.
+- **Node.js** 22.23+ or 24.22+, **[Bun](https://bun.sh/)**, and **OpenSSL**.
 
-Choose the Worker name before registering the Enable Banking application (it is `workerName` in `deployment.ts`, `finance` by default). Register this callback URL, replacing both placeholders:
+Then install and sign in:
 
-```text
-https://<worker-name>.<account-subdomain>.workers.dev/callback
+```sh
+cd worker && bun install
+npx cf auth login
 ```
 
-Register a production application, generate its RSA key outside the browser, and upload the matching public certificate in PEM format. Keep the private key: you will upload it as a Worker secret, and it must never be committed or shared.
+### 1. Name the Worker
 
-In the Enable Banking Control Panel, link every account the restricted application may access. Dashboard linking is the production whitelist; it does not authorize a session for the application. The Worker completes that second authorization through `/setup` after deployment. See Enable Banking's [linked-account guide](https://enablebanking.com/docs/api/linked-accounts).
+1. Find your account ID with `npx cf accounts list` and put it in `accountId`. The deploy needs it whenever your login sees more than one account.
+2. Pick the Worker's name (`workerName`, `finance` by default).
+3. Find your `workers.dev` subdomain: dashboard → **Workers & Pages**, **Your subdomain** on the overview. Set `url` to `https://<worker-name>.<subdomain>.workers.dev`. Everything below that says `<your-worker>` means this host.
 
-This repository is intended for personal, non-commercial use. Confirm that your deployment complies with Enable Banking's current terms.
+### 2. Register the Enable Banking application
 
-### 2. Create the Cloudflare resources
-
-`deployment.ts` holds everything that ties the Worker to one account and one owner, and nothing else in the Worker does. It ships with placeholders: create your own resources and replace every value:
-
-- **Account:** `accountId`, so `cf` never has to pick one; `workerName` and `url`, where the Worker is served.
-- **D1 database** in the EU jurisdiction: its ID in `databaseId` (bound as `FINANCE_DB` and used by `bun run migrate`). It is bound by ID, so a deploy fails rather than creating an empty database if it is ever missing.
-- **Store key:** a secret in Cloudflare Secrets Store holding `openssl rand -base64 32`; its store ID and name in `secretsStoreId` and `storeKeySecretName`. Secrets Store never shows it again, and losing it makes the stored copy unreadable.
-- **AI Gateway** for the category model and web search, named in `aiGatewayId` (the Worker reads it as `AI_GATEWAY_ID`): authentication on, no cache, paid from AI Gateway credits with a spend limit (see [docs/payee-categories.md](docs/payee-categories.md#ai-gateway)). Keep AI Gateway permissions off API tokens that do not need them: any token with them can spend the credit or read the logs.
-- **Email Sending:** a sender address on a domain you own in `alerts.from` and your own address in `alerts.to`; alerts link to `url` plus `/setup`. The binding can mail only that one address.
-
-### 3. Deploy to Cloudflare
-
-The project deploys with Cloudflare's [`cf` CLI](https://developers.cloudflare.com/cf/), which reads `cloudflare.config.ts`. You need Node.js 22.23+ or 24.22+ and [Bun](https://bun.sh/).
-
-1. Clone the repository, install dependencies, and sign in:
+1. Generate the application's key and certificate:
 
    ```sh
-   cd worker && bun install
-   npx cf auth login
+   openssl req -x509 -newkey rsa:2048 -nodes -keyout private.pem -out public.crt -days 3650 -subj "/CN=finance"
    ```
 
-2. Put the secrets in a local `secrets.json` (git ignores it): those of the providers you use, plus the owner check, which a production deploy requires:
+   The Worker needs the key in PKCS#8 form (`BEGIN PRIVATE KEY`), which OpenSSL 3 writes. If yours starts `BEGIN RSA PRIVATE KEY`, convert it with `openssl pkcs8 -topk8 -nocrypt -in private.pem -out private-pkcs8.pem`. Keep `private.pem` out of the repository (git ignores `*.pem`) and out of any shared folder.
 
-   ```json
-   {
-     "ENABLE_BANKING_APPLICATION_ID": "<application UUID>",
-     "ENABLE_BANKING_PRIVATE_KEY_PEM": "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----",
-     "ACCESS_OWNER_EMAILS": "<your Access email>",
-     "ACCESS_AUD": "<Access application audience tag>"
-   }
+2. In the Enable Banking Control Panel, register a production application, upload `public.crt` instead of letting the browser generate a key, and register this redirect URL:
+
+   ```text
+   https://<your-worker>/callback
    ```
 
-   The audience tag exists only once Access is attached (step 4). Until you redeploy with the real one, any placeholder makes the Worker refuse every request with `403 owner_required`.
+3. Link every account the application may access. Dashboard linking is the production whitelist; it does not authorize a session for the application. The Worker completes that second authorization through `/setup` after deployment. See Enable Banking's [linked-account guide](https://enablebanking.com/docs/api/linked-accounts).
 
-3. Deploy with the secrets, then delete the file:
+This repository is intended for personal, non-commercial use. Confirm that your deployment complies with Enable Banking's current terms. For UK banks only, skip this step and follow step 6b.
+
+### 3. Create the Cloudflare resources
+
+**D1 database** (EU jurisdiction), for everything the Worker keeps:
+
+```sh
+npx cf d1 create --name finance --jurisdiction eu
+```
+
+Put the database's UUID from the output in `databaseId` (`npx cf d1 list` shows it again). The Worker binds it by ID, so a deploy fails rather than creating an empty database if it is ever missing.
+
+**Store key**, which seals the stored history. `cf` cannot create a Secrets Store yet: open **Secrets Store** in the dashboard once, which creates the account's store, then find its ID and add the key, generated inline so it never appears on screen or in your shell history:
+
+```sh
+npx cf secrets-store stores list
+npx cf secrets-store secrets create <store-id> --body "[{\"name\":\"finance-store-encryption-key\",\"value\":\"$(openssl rand -base64 32)\",\"scopes\":[\"workers\"]}]"
+```
+
+Put the store ID in `secretsStoreId` (the name is already `storeKeySecretName`). Nobody can read the key back, you included: there is no backup, and losing or replacing it makes the stored history unreadable. That is the point; the banks can always be read again.
+
+**AI Gateway**, for payee categories and the web search behind them:
+
+```sh
+npx cf ai-gateway gateways create --id finance --authentication --collect-logs \
+  --cache-ttl 0 --workers-ai-billing-mode unified \
+  --log-management 10000 --log-management-strategy DELETE_OLDEST
+```
+
+`--workers-ai-billing-mode unified` makes the gateway pay from its own credits; without it, Workers AI bills your account directly. Then, in the dashboard, under **AI Gateway**:
+
+- **Credits Available → Manage → Top-up credits**: a few dollars cover months (deciding a few hundred payees costs under $0.10). Unified billing needs a card as the primary payment method; PayPal and wallets are refused. Keep a few dollars in: the gateway refuses calls when the balance runs low.
+- The gateway → **Policies → Add policy**: **Everyone**, **Allow until capped**, a daily cap such as $1, so a runaway loop cannot drain the credits.
+
+Put the gateway's ID in `aiGatewayId` if you chose another. AI Gateway API tokens cannot be scoped to one gateway: any token with AI Gateway Run can spend the credits and any with AI Gateway Read can read the logs (which hold payee names), so keep those permissions off tokens that do not need them. See [docs/payee-categories.md](docs/payee-categories.md#ai-gateway). To run without categories, remove the `AI` binding from `cloudflare.config.ts`: payees then stay uncategorised.
+
+**Email Sending**, for alerts when a sync fails or a bank's consent is about to end:
+
+1. Dashboard → **Compute → Email Service → Email Sending → Onboard Domain**, and onboard the domain from step 0.
+2. **Email Routing → Destination Addresses**: add your own address and click the link in the verification email. On Workers Free, only verified addresses can receive mail.
+3. Put a sender on that domain in `alerts.from` (for example `alerts@finance.example.com`) and your address in `alerts.to`. The binding can mail only that one address.
+
+### 4. Deploy
+
+1. Write the secrets to a local `secrets.json` (git ignores it). This builds it without hand-escaping the key; leave out the Enable Banking values for a UK-only deployment:
+
+   ```sh
+   node -e 'const fs=require("fs");fs.writeFileSync("secrets.json",JSON.stringify({ENABLE_BANKING_APPLICATION_ID:process.argv[1],ENABLE_BANKING_PRIVATE_KEY_PEM:fs.readFileSync("private.pem","utf8"),ACCESS_OWNER_EMAILS:process.argv[2],ACCESS_AUD:"set-in-step-5"}))' <application-uuid> <your-access-email>
+   ```
+
+   `ACCESS_OWNER_EMAILS` is the identity you will log in to Access with (several, comma-separated). `ACCESS_AUD` only exists once Access protects the Worker (step 5); a production deploy refuses to go out without both, so it starts as a placeholder, and until it is replaced the Worker refuses every request with `403 owner_required`.
+
+2. Deploy, then delete the file:
 
    ```sh
    bun run deploy -- --secrets-file secrets.json
    rm secrets.json
    ```
 
-   `bun run deploy` applies the D1 migrations, then deploys the Worker and the `finance-sync` Workflow with its schedule. Later deploys keep the secrets already set, so you only pass `--secrets-file` when a secret changes.
+   `bun run deploy` applies the D1 migrations, then deploys the Worker and the `finance-sync` Workflow with its schedule. Later deploys keep the secrets already set.
 
-### 4. Protect the Worker with Cloudflare Access
+### 5. Protect the Worker with Cloudflare Access
 
-Access is required by this project. Until it is attached, the Worker fails closed with `403 access_required` because Cloudflare did not provide `ctx.access`.
+Access is required. Until it is attached, the Worker fails closed with `403 access_required` because Cloudflare did not provide `ctx.access`.
 
-1. In the Cloudflare dashboard, go to **Workers & Pages**, select the Worker, open the **Access** tab, and select **Protect this Worker behind Access**. Choose **All traffic** (**Previews only** does not protect the production Worker) and an authentication policy that allows only your exact identity. Worker-level Access protects every route, including `/`, `/setup`, `/sync`, `/callback`, `/callback/truelayer`, and `/mcp`, on all of the Worker's domains. See Cloudflare's [Worker-level Access guide](https://developers.cloudflare.com/workers/configuration/cloudflare-access/).
-2. Open Zero Trust → Access controls → Applications → the Worker's Access application, open **Advanced settings**, enable **Managed OAuth**, and save.
-3. Copy the application's audience tag into `ACCESS_AUD` and redeploy with it (step 3).
+1. Dashboard → **Workers & Pages** → the Worker → **Access** tab → **Protect this Worker behind Access**. Choose **All traffic** (**Previews only** does not protect the production Worker) and a policy that allows only your exact identity. Worker-level Access protects every route on all of the Worker's domains. See Cloudflare's [Worker-level Access guide](https://developers.cloudflare.com/workers/configuration/cloudflare-access/).
+2. **Zero Trust → Access controls → Applications** → the Worker's application → **Advanced settings**: turn on **Managed OAuth**. Under it, add each client's redirect URI to **Allowed redirect URIs**: MCP clients and the iOS app register themselves (dynamic client registration), and Access refuses any redirect not on the list with a bare 401 that leaves no trace in its logs. Add Claude's and ChatGPT's callbacks if you use them, `personalfinance://oauth/callback` for the iOS app, and turn on **Allow localhost clients** for local MCP clients such as Claude Code. Leave the binding cookie off: with it on, Access refuses MCP clients' OAuth requests after a successful login.
+3. Copy the application's audience tag (**Additional settings → Application Audience (AUD) Tag**) into the Worker:
 
-Managed OAuth exposes the protected-resource and authorization-server discovery metadata used by MCP clients. Cloudflare validates the request before Worker invocation; this project does not duplicate Cloudflare's JWT verifier, but it does check the audience and the owner's email it reports.
+   ```sh
+   npx cf workers secrets update ACCESS_AUD --worker <worker-name>
+   ```
 
-### 5. Authorize your banks
+   It asks for the type (secret text) and the value. Opening `https://<your-worker>/setup` should now pass Access and show the setup page; if it still says `owner_required`, run `bun run deploy` once.
 
-1. Open `https://<your-worker>.workers.dev/setup`.
-2. Choose the country and whether the login is personal or business, then select the bank from Enable Banking's live supported-bank list.
+Managed OAuth publishes the discovery metadata MCP clients use. Cloudflare validates each request before the Worker runs; the Worker checks the audience and your email again and fails closed.
+
+### 6. Connect your banks
+
+1. Open `https://<your-worker>/setup`.
+2. Choose the country and whether the login is personal or business, then the bank from Enable Banking's live list.
 3. Authorize access at the bank. The callback validates `state`, exchanges the one-time code, and stores only the resulting session ID in D1.
-4. Repeat for each separate bank login. One authorization may expose multiple accounts.
-5. Press **Sync now**. Right after a bank is connected it reads as much history as the bank shares; the tools see nothing from a bank until a sync has read it.
+4. Repeat for each separate bank login. One authorization may expose several accounts.
+5. Press **Sync now**. Right after a bank is connected it reads as much history as the bank shares (some banks share older history only shortly after you log in, so do it then); the tools see nothing from a bank until a sync has read it. The first sync also asks the model about every payee, so it takes a few minutes.
 
-If consent expires or is revoked, use Reconnect on `/setup` (or `finance_setup` with action `renew`): the old session is removed once the new one works, and the stored history carries over. Remove a connection only to stop using the bank: removing it also asks Enable Banking to close its consent, and the next sync deletes its accounts' stored history. Enable Banking creates new session and account IDs during reauthorization; the stored history is filed under an ID that survives renewal, so it carries over.
+Once a client is connected, `finance_setup` does the same from any conversation: it hands back one-time links for the bank login and for Sync now.
 
-### 5b. Optional: UK banks through TrueLayer
+If consent expires or is revoked, use Reconnect on `/setup` (or `finance_setup` with action `renew`): the old session is removed once the new one works, and the stored history carries over. Remove a connection only to stop using the bank: it also asks Enable Banking to close the consent, and the next sync deletes that bank's stored history.
+
+### 6b. Optional: UK banks through TrueLayer
 
 Enable Banking covers EEA banks only. UK accounts can be added through TrueLayer's Data API.
 
 1. In [TrueLayer Console](https://console.truelayer.com/), create an app, switch it to **Live**, and register this redirect URI:
 
    ```text
-   https://<your-worker>.workers.dev/callback/truelayer
+   https://<your-worker>/callback/truelayer
    ```
 
-2. Add the credentials and a fresh encryption key (`openssl rand -base64 32`) to `secrets.json` as `TRUELAYER_CLIENT_ID`, `TRUELAYER_CLIENT_SECRET`, and `TOKEN_ENCRYPTION_KEY`, then deploy with `bun run deploy -- --secrets-file secrets.json` and delete the file.
-
-   The client ID and secret must be set together, and TrueLayer will not start without `TOKEN_ENCRYPTION_KEY`. A `sandbox-` client ID switches the Worker to TrueLayer's sandbox and adds Mock Bank.
-
+2. Add `TRUELAYER_CLIENT_ID`, `TRUELAYER_CLIENT_SECRET` and a fresh `TOKEN_ENCRYPTION_KEY` (`openssl rand -base64 32`) to a `secrets.json`, deploy with `bun run deploy -- --secrets-file secrets.json`, and delete the file. The client ID and secret must be set together, and TrueLayer will not start without `TOKEN_ENCRYPTION_KEY`. A `sandbox-` client ID switches the Worker to TrueLayer's sandbox and adds Mock Bank.
 3. Open `/setup`, choose **Connect a UK bank**, and authorize at the bank. The callback validates `state`, completes a PKCE code exchange with the `offline_access` scope, and stores the encrypted refresh token in D1. Then press **Sync now**.
 
-UK accounts appear in the same tools with IDs prefixed `tl-a-` (bank accounts) or `tl-c-` (cards). TrueLayer has no pagination; the sync reads transactions in 90-day windows, newest first, so a one-year read takes five windows per account. UK consent must be reconfirmed every 90 days: `/setup` shows the expiry date, warns 14 days ahead, and has a **Reconnect** button that removes the old connection once the same bank is connected again. Most UK banks only share history older than 90 days shortly after connecting. Banks that refuse older dates make `finance_list_transactions` return `historyUnavailable: true` and the scanning tools report `history_unavailable` in `incompleteReasons`; some banks return empty results instead, which cannot be told apart from no activity.
+UK accounts appear in the same tools with IDs prefixed `tl-a-` (bank accounts) or `tl-c-` (cards). UK consent must be reconfirmed every 90 days: `/setup` shows the expiry date, warns 14 days ahead, and has a **Reconnect** button. Most UK banks only share history older than 90 days shortly after connecting. Rotating `TOKEN_ENCRYPTION_KEY` makes stored TrueLayer connections unreadable (reconnect them afterwards); it does not touch the stored history, which the store key seals.
 
-Rotating `TOKEN_ENCRYPTION_KEY` makes stored TrueLayer connections unreadable; reconnect them afterwards. It does not touch the stored history, which the store key seals.
+### 7. Connect an MCP client
 
-### 6. Connect an MCP client
-
-Use this MCP URL:
+Add this URL as a remote MCP server in your client; it signs in through Access on first use:
 
 ```text
-https://<your-worker>.workers.dev/mcp
+https://<your-worker>/mcp
 ```
 
-MCP clients register themselves with Access (dynamic client registration) and sign in with OAuth. Access accepts only the redirect URIs listed in the Access application's `oauth_configuration.dynamic_client_registration.allowed_uris` (plus localhost and loopback addresses); a client whose redirect URI is missing gets a bare 401. Add each client's callback there (for example Claude's and ChatGPT's). Keep Access's binding cookie off: with it on, Access refuses MCP clients' OAuth requests after a successful login.
+If the client gets a 401 before any login page appears, its redirect URI is missing from **Allowed redirect URIs** (step 5).
 
-### 7. Optional: the iOS app
+### 8. Optional: the iOS app
 
 `ios/Finance.xcodeproj` is a SwiftUI iPhone app (iOS 27.3, Swift 6, no third-party packages). It reads the JSON API (`/api/v1`), never MCP, keeps a local copy of the analysed history, and offers balances and spending to Siri, Shortcuts and Spotlight through App Intents. Face ID locks it at launch and on return.
 
-1. In `ios/Finance/Core/Deployment.swift`, set `workerHost` to your Worker's host and `accessTeamDomain` to your Zero Trust team domain (`<team>.cloudflareaccess.com`).
-2. In Xcode, pick your team under Signing & Capabilities and change the bundle identifier from `com.example.finance` (also written in `ios/FinanceUITests/SiriEvaluationTests.swift`, `Keychain.swift` and the loggers' subsystem).
-3. Add `personalfinance://oauth/callback` to the Access application's `allowed_uris` (step 6). The app is an OAuth public client of the same Access application as the MCP clients: it registers itself on first sign-in, then signs in with PKCE in the system login sheet, with `resource` set to the API's URL. Tokens stay in the Keychain on this device.
+1. In `ios/Finance/Core/Deployment.swift`, set `workerHost` to your Worker's host and `accessTeamDomain` to `<team>.cloudflareaccess.com`.
+2. In Xcode, pick your team under **Signing & Capabilities** and change the bundle identifier from `com.example.finance` (also written in `ios/FinanceUITests/SiriEvaluationTests.swift`, `Keychain.swift` and the loggers' subsystem).
+3. Make sure `personalfinance://oauth/callback` is in the Access application's **Allowed redirect URIs** (step 5). The app registers itself with Access on first sign-in, then signs in with PKCE in the system login sheet. Tokens stay in the Keychain on the device.
 
 Debug builds launched with `-demo` skip sign-in and answer from made-up data (`ios/Finance/Core/Demo.swift`), which the SwiftUI previews use too.
 
