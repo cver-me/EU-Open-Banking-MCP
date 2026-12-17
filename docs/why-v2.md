@@ -1,6 +1,6 @@
 # Why v2 keeps a copy of your history
 
-v1 (the repository up to commit `767686a`, November 2026) was a stateless proxy: every tool call read the banks live, a Durable Object kept bank reads in memory for a few minutes, and nothing financial was ever written to storage. v2 keeps an encrypted copy of the history in D1, fills it from the banks on a schedule, and answers every tool from that copy. No tool reads account data from a bank.
+v1 (the `v1` tag, commit `767686a`, November 2026) was a stateless proxy: every tool call read the banks live, a Durable Object kept bank reads in memory for a few minutes, and nothing financial was ever written to storage. v2 keeps an encrypted copy of the history in D1, fills it from the banks on a schedule, and answers every tool from that copy. No tool reads account data from a bank.
 
 That is a real trade-off, not a refinement: v1's strongest property was that it stored no financial data. This page explains why running v1 against real accounts for a few weeks made that property not worth keeping, and what v2 does to contain the cost.
 
@@ -34,4 +34,4 @@ That is a real trade-off, not a refinement: v1's strongest property was that it 
 | Categories send payee context to Workers AI | Payee names, descriptions and typical amounts, never account IDs or balances, go through your own AI Gateway (a zero data retention model; the gateway's logs keep each question, and whether they stay in the EU is not documented); unknown card merchants' names alone may be web searched once. Remove the `AI` binding from `cloudflare.config.ts` and the Worker runs without categories: payees stay uncategorised. |
 | More to set up | A D1 database, a Secrets Store secret, an AI Gateway and an Email Sending address, all in your own Cloudflare account. The README walks through each. |
 
-If storing an encrypted copy of your history is not acceptable for you, v1 remains in the history at `767686a`: it is simpler to deploy and stores nothing, with the limits above.
+If storing an encrypted copy of your history is not acceptable for you, v1 remains available as the `v1` tag (commit `767686a`): it is simpler to deploy and stores nothing, with the limits above.

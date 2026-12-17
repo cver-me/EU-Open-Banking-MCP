@@ -43,7 +43,7 @@ const LIST_CACHE = { ttlMs: 5 * 60_000, cacheScope: "private" } as const;
 
 const SERVER_INFO: Implementation = {
   name: "personal-finance-eu-mcp",
-  version: "0.2.0",
+  version: "2.0.0",
   title: "Personal finance (EU and UK banks)",
   description: "Balances, transactions and spending analysis for the owner's EU and UK bank accounts; read-only apart from transaction notes, account names, payee categories, same-payee decisions and bank connections",
   websiteUrl: "https://github.com/cver-me/EU-Open-Banking-MCP",
